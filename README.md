@@ -141,7 +141,7 @@ Windows Defender and some antivirus programs flag new programs they haven't seen
 
 Your settings, keys, voices and what NPCs remember aren't kept in Mantella Remake's own mod folder, so an update keeps them. Keep the original Mantella where it is.
 
-### Restarting Mantella
+### Restarting Mantella exe
 
 Mantella starts by itself when you launch the game, so you never need to start `Mantella.exe` yourself. If its black window closes, or you want a fresh start, open the Mantella menu in the game (Esc → **System** → **Mod Configuration** → **Mantella** → **Advanced**) and pick **Restart Mantella.exe**. It closes the Mantella that's running and starts a new one.
 
@@ -182,6 +182,36 @@ You need a strong graphics card, because Skyrim and the AI share its memory. Wit
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) server | Type `http://localhost:8080/v1` |
 
 Any other program that offers an OpenAI-style server works too: type the address it shows, ending in `/v1`. Mantella sends no key to a program on your PC.
+
+</details>
+
+<details>
+<summary><b>Optional: Use another online AI service</b></summary>
+
+Most players can skip this. It's for when you'd rather use another online AI service, such as DeepSeek, instead of OpenRouter.
+
+The service has to say "OpenAI-compatible" in its guide. From its site you need two things:
+- **A key**, made on its keys page.
+- **Its address**, from its guide. It starts with `https://`, for example `https://api.deepseek.com`.
+
+Then, on the settings page:
+
+1. **Save the key.** **Game** tab → **Your keys** → paste it in **Other LLM service key** → **Save key**.
+2. **Point Mantella at the service.** On the **Large Language Model** tab, every box named **… LLM Service** can use it. In each one you want to switch, delete what's there and type the address. Switch as many as you like: the rest keep using OpenRouter.
+3. **Pick the model.** In the **Model** box under each one you switched, type the model's name exactly as the service's guide writes it. The **Update** button can't list these models.
+4. **Say how much the model can read.** Open **Advanced** at the bottom of the tab. For each one you switched, set its **Custom Token Count** to the "context length" in the service's guide. If you skip this, NPCs remember less.
+
+**Example:** NPCs talk with DeepSeek, and summaries stay on OpenRouter's free models.
+
+| Where | What to put |
+| --- | --- |
+| **Your keys** → **Other LLM service key** | Your DeepSeek key |
+| **Single NPC LLM Service** | `https://api.deepseek.com` |
+| **Single NPC Model** | `deepseek-v4-flash` |
+| **Single NPC Custom Token Count**  | The context length on DeepSeek's Models & Pricing page  |
+
+Good to know:
+- You can use only one such service at a time, because they all share the one key box.
 
 </details>
 

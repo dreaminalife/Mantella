@@ -6,6 +6,9 @@ Provides a clean OOP interface for determining which API key files to use for ea
 from typing import List
 from abc import ABC, abstractmethod
 
+# The key of a service whose address the player typed in an LLM Service box (the Other LLM service key box on the Game page)
+OTHER_SERVICE_KEY_FILE = 'OTHER_LLM_SECRET_KEY.txt'
+
 
 class KeyFileStrategy(ABC):
     """Abstract base class for key file resolution strategies"""
@@ -46,10 +49,11 @@ class OpenRouterKeyFileStrategy(KeyFileStrategy):
 
 
 class DefaultKeyFileStrategy(KeyFileStrategy):
-    """Default key file strategy for local or unknown services"""
-    
+    """Default key file strategy for local or unknown services: a typed-in address uses the other service key,
+    or the fallback file until there is one, as before that key existed. A program on the player's PC is sent no key"""
+
     def get_key_files(self, fallback_key_file: str) -> List[str]:
-        return [fallback_key_file]
+        return [OTHER_SERVICE_KEY_FILE, fallback_key_file]
 
 
 class KeyFileResolver:

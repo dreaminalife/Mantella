@@ -52,7 +52,9 @@ class ImageClient(ClientBase):
         else: # default to base LLM config values
             setup_values = {'api_url': config.llm_api, 'llm': config.llm, 'llm_params': config.llm_params, 'custom_token_count': config.custom_token_count, 'response_timeout': config.llm_response_timeout}
         
-        super().__init__(**setup_values, secret_key_files=[image_secret_key_file, secret_key_file])
+        from src.llm.key_file_resolver import key_file_resolver
+        service_key_files = key_file_resolver.get_key_files_for_service(setup_values['api_url'], secret_key_file)
+        super().__init__(**setup_values, secret_key_files=[image_secret_key_file, *service_key_files])
 
         try:
             self._sonnet_cache_connector = SonnetCacheConnector(getattr(config, 'sonnet_prompt_caching_enabled', False))
@@ -167,6 +169,7 @@ class ImageClient(ClientBase):
         Returns:
             bool: True if hot-swap was successful, False otherwise
         """
+        from src.llm.key_file_resolver import key_file_resolver
         try:
             # Update config reference
             self.__config = config
@@ -182,7 +185,7 @@ class ImageClient(ClientBase):
                     config.vision_llm,
                     config.vision_llm_params,
                     config.vision_custom_token_count,
-                    [image_secret_key_file, secret_key_file],
+                    [image_secret_key_file, *key_file_resolver.get_key_files_for_service(config.vision_llm_api, secret_key_file)],
                     response_timeout=config.llm_response_timeout,
                 )
             else:
@@ -192,7 +195,7 @@ class ImageClient(ClientBase):
                     config.llm,
                     config.llm_params,
                     config.custom_token_count,
-                    [image_secret_key_file, secret_key_file],
+                    [image_secret_key_file, *key_file_resolver.get_key_files_for_service(config.llm_api, secret_key_file)],
                     response_timeout=config.llm_response_timeout,
                 )
             

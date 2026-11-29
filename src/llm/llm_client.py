@@ -80,10 +80,8 @@ class LLMClient(ClientBase):
         ClientBase.replace_braille_blank = config.replace_braille_blank
         try:
             # Choose appropriate secret key files based on the LLM service
-            if config.llm_api.lower().strip() == 'nanogpt':
-                secret_key_files = ['NANOGPT_SECRET_KEY.txt', secret_key_file]
-            else:
-                secret_key_files = [secret_key_file]
+            from src.llm.key_file_resolver import key_file_resolver
+            secret_key_files = key_file_resolver.get_key_files_for_service(config.llm_api, secret_key_file)
             
             # Apply profile parameters if enabled and profile exists
             llm_params = config.llm_params
