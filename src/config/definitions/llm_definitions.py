@@ -117,7 +117,14 @@ class LLMDefinitions:
         description = """When enabled, turn-thought lines do not count toward Max Sentences per Response.
                     After the spoken cap is reached, later spoken lines are dropped, but generation continues so a trailing thought block can still be saved.
                     When disabled, every sentence counts, including thoughts. The sentence that reaches the cap is kept, and the rest of the reply is discarded and the stream stops."""
-        return ConfigValueBool("read_thoughts_after_sentence_cap", "Read Turn Thoughts After Sentence Cap", description, False, tags=[ConfigValueTag.advanced])
+        return ConfigValueBool("read_thoughts_after_sentence_cap", "Read Turn Thoughts After Sentence Cap", description, True, tags=[ConfigValueTag.advanced])
+
+    @staticmethod
+    def get_turn_thoughts_config_value() -> ConfigValue:
+        description = """After each reply, every NPC who spoke writes a short unspoken thought: how they feel about what just happened and what they will do next.
+                    Nobody hears it. The NPC reads it again on the next turn and follows through on it.
+                    When disabled, NPCs are not asked for thoughts: the turn thought part of the reply_format shared section is left out of every conversation prompt."""
+        return ConfigValueBool("turn_thoughts", "Turn Thoughts", description, True)
 
     @staticmethod
     def get_turn_thoughts_to_keep_config_value() -> ConfigValue:

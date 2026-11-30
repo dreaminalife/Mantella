@@ -1,5 +1,5 @@
 """Colours the prompt text boxes like an IDE: the conditional blocks ({if shout} ... {else} ... {end if}), their conditions,
-variables and shared sections. Mistakes in the blocks are underlined in red, the lines inside a block get a tinted band
+variables, shared sections and notes ({note: ...}). Mistakes in the blocks are underlined in red, the lines inside a block get a tinted band
 for each level of nesting, and with the cursor on a tag its whole block ({if}, {else if}, {else}, {end if}) lights up.
 
 How: a coloured copy of the text sits behind the text box, and the box's own text is made transparent (its cursor and
@@ -65,6 +65,8 @@ _JS = r"""
   const TAG_RE = /^\{[ \t]*(?:(if|else[ \t]+if)[ \t]+([^{}]*?)|(else)|(end[ \t]+if))[ \t]*\}$/;
   const NEAR_MISS_RE = /^\{[ \t]*(end[ \t]*if|end|fi|elif|else[ \t]*if|else|if)(?![A-Za-z0-9_])[^{}]*\}$/i;
   const NAME_RE = /^\{([A-Za-z_][A-Za-z0-9_]*)\}$/;
+  // A note for whoever reads the prompt, never sent: {note: ...} (NOTE_RE in src/prompt_conditions.py)
+  const NOTE_RE = /^\{[ \t]*note[ \t]*:[^{}\n]*\}$/i;
   const BRACES_RE = /\{[^{}\n]*\}/g;
   const WORD_RE = /([A-Za-z_][A-Za-z0-9_]*)/;
   // A model condition inside a tag: 'model has claude', 'model is google/gemini-3.1-flash-lite' (MODEL_WORD and MODEL_TESTS in prompt_conditions.py)
@@ -127,7 +129,9 @@ _JS = r"""
       const start = match.index;
       const end = start + raw.length;
       const tag = TAG_RE.exec(raw);
-      if (tag) {
+      if (NOTE_RE.test(raw)) {
+        tokens.push({ type: "note", start: start, end: end, raw: raw, error: !tagsAllowed });
+      } else if (tag) {
         const kind = tag[4] ? "end" : tag[3] ? "else" : (tag[1] === "if" ? "if" : "elseif");
         const error = !tagsAllowed || ((kind === "if" || kind === "elseif") && !isReadableCondition(tag[2] || "", conditions));
         tokens.push({ type: "tag", kind: kind, start: start, end: end, raw: raw, error: error, group: null, conditions: conditions });
@@ -178,6 +182,9 @@ _JS = r"""
     }
     if (token.type === "section") {
       return '<span class="ph-section">' + escapeHtml(token.raw) + "</span>";
+    }
+    if (token.type === "note") {
+      return '<span class="ph-note' + (token.error ? " ph-error" : "") + '">' + escapeHtml(token.raw) + "</span>";
     }
     let classes = "ph-tag";
     if (token.error) {

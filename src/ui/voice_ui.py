@@ -14,7 +14,7 @@ from src.tts.address_check import check_address
 from src.tts.clip_service import NoSoundSymbols
 from src.tts.registry import normalize_service_name, voice_services
 from src.tts.test_line import TEST_LINE, speak_with_clip, speak_with_service, speak_with_setup, voice_type_choices, word_line
-from src.tts.voice_folders import pronunciation_folder, voice_clips_folder
+from src.tts.voice_folders import mod_pronunciation_folder, pronunciation_folder, voice_clips_folder
 from src.tts.voice_style import SPEED_DEFAULT, SPEED_HIGH, SPEED_LABEL, SPEED_LOW
 from src.tts.voice_setups import CLIP_BASE64, CLIP_MODES, CLIP_NAME, STYLES, XTTS, empty_setup, normalized, problems, ready_made_setups, to_service_info, voice_setups_for
 from src.tts.word_lists import IPA, SPELLING, shared_word_lists
@@ -301,7 +301,7 @@ def render_voice_setups_editor(config: ConfigLoader, service_dropdowns: list[tup
 
 
 def render_word_lists_editor(config: ConfigLoader, chat_manager_getter: Callable[[], Any]) -> None:
-    words = shared_word_lists(pronunciation_folder(config.save_folder))
+    words = shared_word_lists(pronunciation_folder(config.save_folder), mod_pronunciation_folder(config.mod_path_base, config.game))
     headers = ["Word", "Say as", "Kind", "Service", "Language", "File"]
 
     def rows() -> list[list[str]]:
@@ -313,10 +313,11 @@ def render_word_lists_editor(config: ConfigLoader, chat_manager_getter: Callable
     with gr.Accordion("How it works", open=False, elem_classes="help-fold"):
         gr.Markdown("- **Only the speech changes.** The subtitles and what NPCs remember keep the normal spelling.\n"
                     "- **Works from the next line.**\n"
-                    "- **my_words.csv** is your list: updates never touch it, and it wins over Mantella's. "
-                    "**mantella_words.csv** is Mantella's list, replaced by updates. Any other list you put in the folder is used too.\n"
+                    "- **Your lists are never touched.** Mantella only writes to my_words.csv, when you press Add to my list. "
+                    "Any other list you put in your folder is used too.\n"
+                    "- **Yours win.** Mantella's list is used first, then lists from other mods, then yours, with my_words.csv last.\n"
                     "- **Works with** Pocket TTS and your voice setups. Piper, XTTS and xVASynth don't use the lists.\n"
-                    f"- **The lists are in** `{words.folder}`.")
+                    f"- **Your lists are in** `{words.folder}`. Other mods put theirs in `SKSE\\Plugins\\MantellaSoftware\\data\\pronunciation`.")
     gr.Markdown("Pick a row to try it, or type a new word below.")
     table_ui = gr.Dataframe(value=initial_rows or [["", "", "", "", "", ""]], headers=headers, interactive=False, wrap=True,
                             elem_classes="mantella-quiet-table") # the same thin, only-when-needed scrollbar as the other tables (style.css)

@@ -15,11 +15,12 @@ about (ShareConversation), and takes that memory out of your playthrough's files
 animation play.
 
 With --other-mods, it tests the actions of Actions For Mantella - Expanded Sex Actions instead, whose own script does them in the game:
-the NPC takes their clothes off and puts them back on (Undress, Redress), and OStim starts a scene with you (SexWithPlayer), with you and
-two NPCs (GroupSexWithPlayer, in a group conversation with someone else nearby) and between the two NPCs (SexWithNPC). The mod also does
-something on Mantella's own Unfollow (it stops Mantella's follower quest), so the NPC follows, stops, follows again and stops. Without
---advanced the NPC starts its line with the action's name, and you also type just each of the mod's action names; with it, the model
-picks them. The mod's game script also listens for a Trade action, but the mod has no action file for it, so Mantella never sends it.
+the NPC takes their clothes off and puts them back on (Undress, Redress), with the weapons they held back in their hands, not a spare
+dagger they carry, and OStim starts a scene with you (SexWithPlayer), with you and two NPCs (GroupSexWithPlayer, in a group conversation
+with someone else nearby) and between the two NPCs (SexWithNPC). The mod also does something on Mantella's own Unfollow (it stops
+Mantella's follower quest), so the NPC follows, stops, follows again and stops. Without --advanced the NPC starts its line with the
+action's name, and you also type just each of the mod's action names; with it, the model picks them. The mod's game script also listens
+for a Trade action, but the mod has no action file for it, so Mantella never sends it.
 The game sees OStim's scenes start by OStim's own signal, and ends the ones with you with OStim's End key. It needs that mod and OStim
 on, and the mod's five action files in the data/actions folder of the Mantella that runs.
 
@@ -162,11 +163,11 @@ ADVANCED_CHECKS = ["follow-tool", "unfollow-tool", "wait-tool", "inventory-tool"
 # Other mods' actions: ticked for one-on-one and group conversations, and the runs' checks (-line without Advanced Actions, -tool with)
 OTHER_MODS_ONE_ON_ONE = "Undress, Redress, SexWithPlayer, Follow, Unfollow" # The mod also does something on Mantella's Unfollow
 OTHER_MODS_GROUP = "Undress, Redress, SexWithPlayer, GroupSexWithPlayer, SexWithNPC"
-OTHER_MODS_CHECKS = ["undress-line", "redress-line", "undress-typed", "redress-typed", "follow-line", "unfollow-line", "follow-again-line",
-                     "unfollow-again-line", "sexwithplayer-line", "sexwithplayer-typed", "groupsexwithplayer-line", "groupsexwithplayer-typed",
-                     "sexwithnpc-typed", "sexwithnpc-line"]
-OTHER_MODS_ADVANCED_CHECKS = ["undress-tool", "redress-tool", "follow-tool", "unfollow-tool", "follow-again-tool", "unfollow-again-tool",
-                              "sexwithplayer-tool", "groupsexwithplayer-tool", "sexwithnpc-tool"]
+OTHER_MODS_CHECKS = ["undress-line", "redress-line", "redress-weapon-line", "undress-typed", "redress-typed", "redress-weapon-typed",
+                     "follow-line", "unfollow-line", "follow-again-line", "unfollow-again-line", "sexwithplayer-line", "sexwithplayer-typed",
+                     "groupsexwithplayer-line", "groupsexwithplayer-typed", "sexwithnpc-typed", "sexwithnpc-line"]
+OTHER_MODS_ADVANCED_CHECKS = ["undress-tool", "redress-tool", "redress-weapon-tool", "follow-tool", "unfollow-tool", "follow-again-tool",
+                              "unfollow-again-tool", "sexwithplayer-tool", "groupsexwithplayer-tool", "sexwithnpc-tool"]
 
 
 def settings_for_test(port: int, advanced: bool = False, other_mods: bool = False) -> dict[str, str]:

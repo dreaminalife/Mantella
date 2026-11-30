@@ -29,7 +29,7 @@ def test_describe_prompt_names_the_prompt_profile_speaker_and_kept_parts():
 
 
 def test_describe_prompt_without_profile_or_conditions_is_just_the_name():
-    assert describe_prompt(_Profiles({}), "skyrim_prompt") == "Skyrim Prompt"
+    assert describe_prompt(_Profiles({}), "skyrim_prompt") == "Skyrim Prompt, from the deprecated Prompts tab" # No profile active
     assert describe_prompt(None, "memory_prompt", set()) == "Memory Prompt"
 
 

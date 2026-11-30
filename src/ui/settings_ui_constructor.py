@@ -7,6 +7,8 @@ from src.llm.client_base import ClientBase
 from src.model_profile_manager import ModelProfileManager
 from src.prompt_profile_manager import PromptProfileManager
 from src.ui.prompt_highlight import prompt_box_classes
+from src.ui.prompt_preview_js import PREVIEW_CLASS, PREVIEW_OPENED_CLASS
+from src.ui.prompt_preview_settings import IPageSettings, PageSettings
 from src.config.config_loader import ConfigLoader
 from src.config.types.config_value_path import ConfigValuePath
 from src.config.types.config_value_bool import ConfigValueBool
@@ -99,8 +101,19 @@ STRETCHABLE_LIST_LINES = 4
 # The preview under a prompt (Prompts tab and Prompt Profiles editor): the text sent in a situation, to a model
 PREVIEW_TITLE = "Preview: the text that is sent"
 PREVIEW_TEXT_LABEL = "Text that is sent (variables are filled in when it is sent)"
-PREVIEW_MODEL_BOX = {"label": "Model", "placeholder": "e.g. claude or google/gemini-3.1-flash-lite",
-                     "info": "Shows the text this model gets from {if model has ...} blocks. Leave empty to see every model's text."}
+PREVIEW_MODEL_BOX = {"label": "Model", "allow_custom_value": True,
+                     "info": "The text this model gets from {if model has ...} blocks. Or type a model's name, e.g. claude or google/gemini-3.1-flash-lite."}
+PREVIEW_CURRENT_MODEL = "Your current model" # the Model box's choices, as their values
+PREVIEW_EVERY_MODEL = "Every model"
+PREVIEW_CURRENT_MODEL_NAMED = "Your current model: {model}"
+PREVIEW_NOT_SENT = "Your current model: none, your settings don't send this prompt"
+
+# The Prompts tab's two layouts, picked in its top right corner
+PROFILES_LAYOUT = "Prompt profiles"
+DEPRECATED_LAYOUT = "Deprecated Prompts tab"
+DEPRECATED_LAYOUT_NOTE = ("**Deprecated:** the Prompts tab from older versions of Mantella, with every prompt on one page. It may be removed in a later update.\n\n"
+                          "Mantella uses a prompt's text here while **Prompt from the deprecated Prompts tab** is that prompt's "
+                          "**Active profile** in the prompt profiles. Fallout 4's prompts have no profiles and always use their text here.")
 
 class ModelConfig(TypedDict):
     dependent_config: str  # The config value this model depends on (e.g., "llm_api")
@@ -118,6 +131,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
         self.__profile_manager: ModelProfileManager | None = None
         self.__config_loader = config_loader
         self.__prompt_profile_manager: PromptProfileManager | None = None
+        self.__page_settings: IPageSettings | None = PageSettings(config_loader) if config_loader is not None else None
         self.__picked_option_description_ui: dict[str, gr.Markdown] = {} # By identifier: the line under a setting's choices
         self.__inside_setting: dict[str, Callable[[], None]] = {} # By identifier: draws more inside that setting's box, under its controls
         self.__action_list_defaults: dict[str, Any] = {} # By identifier: the Default button of each Actions list, wired by __link_action_lists
@@ -139,6 +153,29 @@ class SettingsUIConstructor(ConfigValueVisitor):
         if self.__prompt_profile_manager is None:
             self.__prompt_profile_manager = PromptProfileManager()
         return self.__prompt_profile_manager
+
+    def __current_conditions(self) -> frozenset[str]:
+        """What the settings on the page make true now, for the prompt preview's "Your current settings\""""
+        return self.__page_settings.conditions() if self.__page_settings is not None else frozenset()
+
+    def __current_model(self, prompt_type: str) -> str:
+        """The model this prompt goes to with the settings on the page now. Empty when it isn't sent with them"""
+        return self.__page_settings.model_for(prompt_type) if self.__page_settings is not None else ""
+
+    def __preview_model(self, prompt_type: str, picked: str) -> str:
+        """The model the preview shows the text for, from what the Model box says. Empty for every model's text"""
+        picked = (picked or "").strip()
+        # Starts with: Gradio's Model box takes the shown "Your current model: <name>" as its value once it loses the focus
+        if picked.startswith(PREVIEW_CURRENT_MODEL):
+            return self.__current_model(prompt_type)
+        return "" if picked == PREVIEW_EVERY_MODEL else picked
+
+    def __preview_model_choices(self, prompt_type: str) -> list[tuple[str, str]]:
+        """The Model box's choices, as (shown, value): the current one names the model"""
+        model = self.__current_model(prompt_type)
+        current = PREVIEW_CURRENT_MODEL_NAMED.format(model=model) if model else PREVIEW_NOT_SENT
+        return [(current, PREVIEW_CURRENT_MODEL), (PREVIEW_EVERY_MODEL, PREVIEW_EVERY_MODEL)]
+
     
 
     
@@ -393,6 +430,8 @@ class SettingsUIConstructor(ConfigValueVisitor):
                     )
 
     def __on_reset_click(self, config_value: ConfigValue, create_input_component: Callable[[ConfigValue], Any]):
+        if config_value.refused_text is not None: # The player gives up the text of theirs that config.ini kept: it is saved without it
+            config_value.value = config_value.default_value
         error_message = self.__on_change(config_value, config_value.default_value)
         return [gr.update(value=config_value.default_value), error_message]
 
@@ -599,12 +638,30 @@ class SettingsUIConstructor(ConfigValueVisitor):
     def __on_change(self, config_value: ConfigValue[T], new_value: T) -> Any:
         result: ConfigValueConstraintResult = config_value.does_value_cause_error(new_value)
         if result.is_success:
+            reminder = ""
             if config_value.value != new_value:
                 config_value.value = new_value
                 log.debug(f'{config_value.name} set to {config_value.value}')
-            return self.__update_error_message_panel('', is_visible=False)
+                if new_value is True and config_value.identifier in TTSDefinitions.VOICE_TAG_SWITCHES:
+                    reminder = self.__reply_format_reminder(config_value.name)
+            # The reminder stays under the switch until it changes again, so it can't be missed
+            return self.__update_error_message_panel(reminder, is_visible=bool(reminder))
         else:
             return self.__update_error_message_panel(result.error_message, is_visible=True)
+
+    def __reply_format_reminder(self, switch_name: str) -> str:
+        """Audio tags or Directions just turned on: names the conversation prompts in use that don't tell the AI about voice tags, so the
+        player isn't left wondering why NPCs never use them. Empty when every one does"""
+        try:
+            missing = self.get_prompt_profile_manager().prompts_without_voice_tags()
+        except Exception as e:
+            log.debug(f"Couldn't check the prompts for voice tags: {e}")
+            return ""
+        if not missing:
+            return ""
+        return (f"{switch_name} is on, but you need to tell the AI to use them in your prompts. Add the shared section variable "
+                f"`{{reply_format}}` to them. (You can check out the '{PromptProfileManager.DEFAULT_LABEL}' prompt profile for reference.) "
+                f"These prompts need updates: {', '.join(missing)}.")
 
     def __construct_error_message_panel(self, message: str, is_visible: bool) -> gr.Markdown:
         return gr.Markdown(value=message, visible=is_visible, elem_classes="constraint-violation")
@@ -805,30 +862,35 @@ class SettingsUIConstructor(ConfigValueVisitor):
             outputs=status_ui
         )
 
-    def render_prompt_profile_editor(self, config_value: ConfigValueGroup) -> None:
-        """Render named prompt profiles with separate edit and activate dropdowns."""
+    def render_prompt_profile_editor(self, config_value: ConfigValueGroup) -> tuple[Callable[..., Any], list[Any], list[Any]]:
+        """Render named prompt profiles with separate edit and activate dropdowns.
+
+        Returns the function, inputs and outputs that show the editor again from what is saved: the deprecated Prompts tab's text
+        may have changed in the other layout"""
         manager = self.get_prompt_profile_manager()
-        none_label = PromptProfileManager.NONE_ACTIVE_LABEL
+        classic_label = PromptProfileManager.CLASSIC_LABEL
         type_choices = PromptProfileManager.display_names()
         initial_type_display = type_choices[0]
         initial_type = PromptProfileManager.identifier_for_display(initial_type_display) or "skyrim_prompt"
-        initial_names = manager.get_profile_names(initial_type)
+        initial_names = manager.get_entry_names(initial_type)
         initial_edit = manager.get_default_edit_name(initial_type)
-        initial_text = manager.get_profile_text(initial_type, initial_edit) if initial_edit else ""
-        initial_active = manager.get_active_name(initial_type) or none_label
+        initial_text = manager.get_profile_text(initial_type, initial_edit) or ""
+        initial_active = manager.get_active_name(initial_type) or classic_label
 
         def type_id(type_display: str) -> str:
             return PromptProfileManager.identifier_for_display(type_display) or "skyrim_prompt"
 
         def edit_dropdown(prompt_type: str, selected: str | None) -> Any:
-            names = manager.get_profile_names(prompt_type)
+            names = manager.get_entry_names(prompt_type)
             value = selected if selected in names else None
             return gr.update(choices=names, value=value)
 
         def active_dropdown(prompt_type: str) -> Any:
-            names = manager.get_profile_names(prompt_type)
-            active = manager.get_active_name(prompt_type) or none_label
-            return gr.update(choices=[none_label] + names, value=active)
+            active = manager.get_active_name(prompt_type) or classic_label
+            return gr.update(choices=manager.get_entry_names(prompt_type), value=active)
+
+        def is_read_only(selected: str | None) -> bool:
+            return selected == PromptProfileManager.DEFAULT_LABEL # Mantella's own prompt: copied under a new name, never changed
 
         def error_panel(message: str, visible: bool) -> Any:
             return self.__update_error_message_panel(message, is_visible=visible)
@@ -858,6 +920,11 @@ class SettingsUIConstructor(ConfigValueVisitor):
             names = manager.get_section_names()
             value = selected if selected in names else (names[0] if names else None)
             return gr.update(choices=names, value=value)
+
+        def section_buttons(selected: str | None) -> tuple[Any, Any, Any]:
+            """Rename and Delete for the player's sections, Default for Mantella's own (reply_format)"""
+            built_in = manager.is_built_in_section(selected)
+            return gr.update(visible=not built_in), gr.update(visible=not built_in), gr.update(visible=built_in)
 
         def section_validation_panel(text: str) -> Any:
             result = manager.validate_section_text(text or "")
@@ -891,11 +958,12 @@ class SettingsUIConstructor(ConfigValueVisitor):
             label="Prompt text",
             lines=16,
             max_lines=16,
+            interactive=not is_read_only(initial_edit),
             elem_classes=["multiline-textbox", *prompt_box_classes(initial_type)]
         )
-        load_prompts_tab_btn = gr.Button("Load from Prompts tab", size="sm")
         initial_situations = PromptProfileManager.preview_situation_labels(initial_type)
-        with gr.Accordion(PREVIEW_TITLE, open=False, visible=PromptProfileManager.has_preview(initial_type)) as preview_accordion_ui:
+        with gr.Accordion(PREVIEW_TITLE, open=False, visible=PromptProfileManager.has_preview(initial_type), elem_classes=PREVIEW_CLASS) as preview_accordion_ui:
+            preview_opened_btn = gr.Button(visible=False, elem_classes=PREVIEW_OPENED_CLASS)
             preview_situation_ui = gr.Dropdown(
                 choices=initial_situations,
                 value=initial_situations[0] if initial_situations else None,
@@ -903,9 +971,10 @@ class SettingsUIConstructor(ConfigValueVisitor):
                 allow_custom_value=False,
                 visible=bool(initial_situations)
             )
-            preview_model_ui = gr.Textbox(**PREVIEW_MODEL_BOX)
+            preview_model_ui = gr.Dropdown(choices=self.__preview_model_choices(initial_type), value=PREVIEW_CURRENT_MODEL, **PREVIEW_MODEL_BOX)
             preview_ui = gr.Textbox(
-                value=manager.preview_text(initial_type, initial_text or "", initial_situations[0] if initial_situations else None),
+                value=manager.preview_text(initial_type, initial_text or "", initial_situations[0] if initial_situations else None,
+                                           model=self.__current_model(initial_type), current=self.__current_conditions()),
                 label=PREVIEW_TEXT_LABEL,
                 lines=12,
                 max_lines=12,
@@ -915,7 +984,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
         initial_error_message, initial_error_visible = validation_result(initial_type, initial_text or "")
         error_ui = self.__construct_error_message_panel(initial_error_message, is_visible=initial_error_visible)
         active_ui = gr.Dropdown(
-            choices=[none_label] + initial_names,
+            choices=initial_names,
             value=initial_active,
             label="Active profile",
             allow_custom_value=False
@@ -933,7 +1002,9 @@ class SettingsUIConstructor(ConfigValueVisitor):
                     "- The name can use letters, digits, and underscores, such as `roleplay_section`.\n"
                     "- Inside the section, built-in variables such as `{name}` and `{player_name}` are filled in when the prompt is sent.\n"
                     "- A section cannot contain another shared section.\n"
-                    "- If the expanded section uses a variable this prompt type does not allow, saving that profile is rejected."
+                    "- If the expanded section uses a variable this prompt type does not allow, saving that profile is rejected.\n"
+                    "- `reply_format` comes with Mantella: how NPCs write each reply (voice tags, turn thoughts and an example). Every "
+                    "conversation prompt uses it. Mantella's updates to it reach you until you save your own text. **Default** puts Mantella's text back."
                 )
             with gr.Row():
                 section_edit_ui = gr.Dropdown(
@@ -942,9 +1013,11 @@ class SettingsUIConstructor(ConfigValueVisitor):
                     label="Edit shared section",
                     allow_custom_value=False
                 )
+                initial_built_in = manager.is_built_in_section(initial_section)
                 section_save_btn = gr.Button("Save", variant="primary", size="sm")
-                section_rename_btn = gr.Button("Rename", size="sm")
-                section_delete_btn = gr.Button("Delete", variant="secondary", size="sm")
+                section_rename_btn = gr.Button("Rename", size="sm", visible=not initial_built_in)
+                section_delete_btn = gr.Button("Delete", variant="secondary", size="sm", visible=not initial_built_in)
+                section_default_btn = gr.Button("Default", variant="secondary", size="sm", visible=initial_built_in)
             section_name_ui = gr.Text(value=initial_section or "", label="Section name", max_lines=1)
             section_text_ui = gr.Textbox(
                 value=initial_section_text or "",
@@ -963,15 +1036,15 @@ class SettingsUIConstructor(ConfigValueVisitor):
         def on_type_change(type_display: str):
             prompt_type = type_id(type_display)
             selected = manager.get_default_edit_name(prompt_type)
-            text = manager.get_profile_text(prompt_type, selected) if selected else ""
+            text = manager.get_profile_text(prompt_type, selected) or ""
             return (
                 manager.about_markdown(prompt_type),
                 manager.variables_markdown(prompt_type),
                 edit_dropdown(prompt_type, selected),
-                selected or "",
+                selected,
                 # The text box's colouring follows the prompt type, for the conditions it may use
-                gr.update(value=text or "", elem_classes=["multiline-textbox", *prompt_box_classes(prompt_type)]),
-                validation_panel(prompt_type, text or ""),
+                gr.update(value=text, interactive=not is_read_only(selected), elem_classes=["multiline-textbox", *prompt_box_classes(prompt_type)]),
+                validation_panel(prompt_type, text),
                 active_dropdown(prompt_type),
                 ""
             )
@@ -979,23 +1052,12 @@ class SettingsUIConstructor(ConfigValueVisitor):
         def on_edit_change(type_display: str, selected: str):
             prompt_type = type_id(type_display)
             if not selected:
-                return "", "", error_panel("", False)
+                return "", gr.update(value="", interactive=True), error_panel("", False)
             text = manager.get_profile_text(prompt_type, selected) or ""
-            return selected, text, validation_panel(prompt_type, text)
+            return selected, gr.update(value=text, interactive=not is_read_only(selected)), validation_panel(prompt_type, text)
 
         def on_text_change(type_display: str, text: str):
             return validation_panel(type_id(type_display), text or "")
-
-        def on_load_prompts_tab(type_display: str):
-            if self.__config_loader is None:
-                return gr.update(), gr.update(), "The Prompts tab is not available."
-            prompt_type = type_id(type_display)
-            text = str(self.__config_loader.definitions.get_config_value_definition(prompt_type).value)
-            return (
-                text,
-                validation_panel(prompt_type, text),
-                "Loaded the Prompts tab text into the editor. Click Save to keep it, or refresh the page to discard it."
-            )
 
         def on_save(type_display: str, selected: str, name: str, text: str):
             prompt_type = type_id(type_display)
@@ -1041,21 +1103,21 @@ class SettingsUIConstructor(ConfigValueVisitor):
             if was_active:
                 notify_if_needed(True)
             next_selected = manager.get_default_edit_name(prompt_type)
-            next_text = manager.get_profile_text(prompt_type, next_selected) if next_selected else ""
+            next_text = manager.get_profile_text(prompt_type, next_selected) or ""
             return (
                 msg,
                 error_panel("", False),
                 edit_dropdown(prompt_type, next_selected),
-                next_selected or "",
-                next_text or "",
+                next_selected,
+                gr.update(value=next_text, interactive=not is_read_only(next_selected)),
                 active_dropdown(prompt_type)
             )
 
         def on_section_edit(selected: str):
             if not selected:
-                return "", "", error_panel("", False)
+                return "", "", error_panel("", False), *section_buttons(None)
             text = manager.get_section_text(selected) or ""
-            return selected, text, section_validation_panel(text)
+            return selected, text, section_validation_panel(text), *section_buttons(selected)
 
         def on_section_text_change(text: str):
             return section_validation_panel(text or "")
@@ -1064,7 +1126,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
             ok, msg, _created = manager.save_section_from_editor(selected, name, text)
             prompt_type = type_id(type_display)
             if not ok:
-                return msg, error_panel(msg, True), gr.update(), name or "", gr.update(), gr.update()
+                return msg, error_panel(msg, True), gr.update(), name or "", gr.update(), gr.update(), *section_buttons(selected)
             notify_if_needed(True)
             saved_name = name.strip()
             return (
@@ -1073,7 +1135,8 @@ class SettingsUIConstructor(ConfigValueVisitor):
                 section_dropdown(saved_name),
                 saved_name,
                 manager.variables_markdown(prompt_type),
-                validation_panel(prompt_type, prompt_text or "")
+                validation_panel(prompt_type, prompt_text or ""),
+                *section_buttons(saved_name)
             )
 
         def on_section_rename(selected: str, name: str, type_display: str, prompt_text: str):
@@ -1096,7 +1159,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
             ok, msg = manager.delete_section(selected)
             prompt_type = type_id(type_display)
             if not ok:
-                return msg, error_panel(msg, True), gr.update(), selected or "", gr.update(), gr.update(), gr.update()
+                return msg, error_panel(msg, True), gr.update(), selected or "", gr.update(), gr.update(), gr.update(), *section_buttons(selected)
             notify_if_needed(True)
             names = manager.get_section_names()
             next_selected = names[0] if names else None
@@ -1108,24 +1171,38 @@ class SettingsUIConstructor(ConfigValueVisitor):
                 next_selected or "",
                 next_text or "",
                 manager.variables_markdown(prompt_type),
-                validation_panel(prompt_type, prompt_text or "")
+                validation_panel(prompt_type, prompt_text or ""),
+                *section_buttons(next_selected)
             )
+
+        def on_section_default(selected: str, type_display: str, prompt_text: str):
+            ok, msg = manager.reset_section(selected)
+            prompt_type = type_id(type_display)
+            if not ok:
+                return msg, error_panel(msg, True), gr.update(), gr.update(), gr.update()
+            notify_if_needed(True)
+            text = manager.get_section_text(selected) or ""
+            return msg, section_validation_panel(text), text, manager.variables_markdown(prompt_type), validation_panel(prompt_type, prompt_text or "")
 
         def on_preview_type_change(type_display: str):
             situations = PromptProfileManager.preview_situation_labels(type_id(type_display))
             return (gr.update(visible=PromptProfileManager.has_preview(type_id(type_display))),
-                    gr.update(choices=situations, value=situations[0] if situations else None, visible=bool(situations)))
+                    gr.update(choices=situations, value=situations[0] if situations else None, visible=bool(situations)),
+                    refresh_preview_models(type_display))
+
+        def refresh_preview_models(type_display: str):
+            return gr.update(choices=self.__preview_model_choices(type_id(type_display)))
 
         def refresh_preview(type_display: str, text: str, situation: str, model: str):
-            return manager.preview_text(type_id(type_display), text or "", situation or "", model=model or "")
+            prompt_type = type_id(type_display)
+            return manager.preview_text(prompt_type, text or "", situation or "", model=self.__preview_model(prompt_type, model),
+                                        current=self.__current_conditions())
 
         def on_active_change(type_display: str, active_value: str):
             prompt_type = type_id(type_display)
-            names = manager.get_profile_names(prompt_type)
-            if active_value and active_value != none_label and active_value not in names:
+            if active_value and active_value not in manager.get_entry_names(prompt_type):
                 return "Ignored invalid active selection."
-            target = None if (not active_value or active_value == none_label) else active_value
-            ok, msg, changed = manager.set_active(prompt_type, target)
+            ok, msg, changed = manager.set_active(prompt_type, active_value or None)
             if ok:
                 notify_if_needed(changed)
             return msg
@@ -1133,7 +1210,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
         section_edit_ui.change(
             on_section_edit,
             inputs=[section_edit_ui],
-            outputs=[section_name_ui, section_text_ui, section_error_ui],
+            outputs=[section_name_ui, section_text_ui, section_error_ui, section_rename_btn, section_delete_btn, section_default_btn],
             show_progress="hidden"
         )
         section_text_ui.blur(
@@ -1145,7 +1222,8 @@ class SettingsUIConstructor(ConfigValueVisitor):
         section_save_btn.click(
             on_section_save,
             inputs=[section_edit_ui, section_name_ui, section_text_ui, type_ui, text_ui],
-            outputs=[section_status_ui, section_error_ui, section_edit_ui, section_name_ui, variables_ui, error_ui]
+            outputs=[section_status_ui, section_error_ui, section_edit_ui, section_name_ui, variables_ui, error_ui,
+                     section_rename_btn, section_delete_btn, section_default_btn]
         )
         section_rename_btn.click(
             on_section_rename,
@@ -1155,7 +1233,13 @@ class SettingsUIConstructor(ConfigValueVisitor):
         section_delete_btn.click(
             on_section_delete,
             inputs=[section_edit_ui, type_ui, text_ui],
-            outputs=[section_status_ui, section_error_ui, section_edit_ui, section_name_ui, section_text_ui, variables_ui, error_ui]
+            outputs=[section_status_ui, section_error_ui, section_edit_ui, section_name_ui, section_text_ui, variables_ui, error_ui,
+                     section_rename_btn, section_delete_btn, section_default_btn]
+        )
+        section_default_btn.click(
+            on_section_default,
+            inputs=[section_edit_ui, type_ui, text_ui],
+            outputs=[section_status_ui, section_error_ui, section_text_ui, variables_ui, error_ui]
         )
         type_ui.change(
             on_type_change,
@@ -1181,11 +1265,6 @@ class SettingsUIConstructor(ConfigValueVisitor):
             outputs=[error_ui],
             show_progress="hidden"
         )
-        load_prompts_tab_btn.click(
-            on_load_prompts_tab,
-            inputs=[type_ui],
-            outputs=[text_ui, error_ui, status_ui]
-        )
         save_btn.click(
             on_save,
             inputs=[type_ui, edit_ui, name_ui, text_ui],
@@ -1208,31 +1287,82 @@ class SettingsUIConstructor(ConfigValueVisitor):
             show_progress="hidden"
         )
         # The preview follows the prompt type, the chosen situation and the text, also when the text is loaded or a section changes
+        preview_inputs = [type_ui, text_ui, preview_situation_ui, preview_model_ui]
         type_ui.change(
             on_preview_type_change,
             inputs=[type_ui],
-            outputs=[preview_accordion_ui, preview_situation_ui],
+            outputs=[preview_accordion_ui, preview_situation_ui, preview_model_ui],
             show_progress="hidden"
-        )
-        preview_inputs = [type_ui, text_ui, preview_situation_ui, preview_model_ui]
-        for trigger in (preview_situation_ui.change, preview_model_ui.change, text_ui.change, section_save_btn.click, section_rename_btn.click,
+        ).then(refresh_preview, inputs=preview_inputs, outputs=[preview_ui], show_progress="hidden") # Each type goes to its own model
+        for trigger in (preview_situation_ui.change, preview_model_ui.change, text_ui.change, section_save_btn.click, section_default_btn.click, section_rename_btn.click,
                         section_delete_btn.click):
             trigger(refresh_preview, inputs=preview_inputs, outputs=[preview_ui], show_progress="hidden")
+        # Each time it is opened, as settings on other pages change it
+        def on_preview_open(type_display: str, text: str, situation: str, model: str):
+            return refresh_preview_models(type_display), refresh_preview(type_display, text, situation, model)
+        preview_opened_btn.click(on_preview_open, inputs=preview_inputs, outputs=[preview_model_ui, preview_ui], show_progress="hidden")
+        return on_type_change, [type_ui], [about_ui, variables_ui, edit_ui, name_ui, text_ui, error_ui, active_ui, status_ui]
+
+    def render_prompts_page(self, prompts: ConfigValueGroup, profiles: ConfigValueGroup) -> None:
+        """The Prompts tab: the prompt profiles, and the deprecated layout of every prompt on one page behind a switch in the corner.
+        The layout the player switched to last is shown first"""
+        deprecated_first = self.__config_loader.shows_deprecated_prompts_tab() if self.__config_loader is not None else False
+        with gr.Row(elem_classes="prompts-layout-switch"):
+            switch_ui = gr.Radio(choices=[PROFILES_LAYOUT, DEPRECATED_LAYOUT], value=DEPRECATED_LAYOUT if deprecated_first else PROFILES_LAYOUT,
+                                 show_label=False, container=False)
+        with gr.Column(visible=not deprecated_first) as profiles_ui:
+            show_profiles, profiles_inputs, profiles_outputs = self.render_prompt_profile_editor(profiles)
+        with gr.Column(visible=deprecated_first) as deprecated_ui:
+            gr.Markdown(DEPRECATED_LAYOUT_NOTE)
+            prompts.accept_visitor(self)
+        deprecated_boxes = [(setting, self.__config_value_to_ui_element[setting]) for setting in prompts.value
+                            if setting in self.__config_value_to_ui_element]
+
+        def on_switch(layout: str):
+            deprecated = layout == DEPRECATED_LAYOUT
+            if self.__config_loader is not None:
+                self.__config_loader.save_shows_deprecated_prompts_tab(deprecated)
+            # A prompt saved in one layout shows in the other: the deprecated layout's boxes are filled in again from what is saved
+            texts = [gr.update(value=setting.value) if deprecated else gr.update() for setting, _box in deprecated_boxes]
+            return [gr.update(visible=not deprecated), gr.update(visible=deprecated), *texts]
+
+        def on_profiles_shown(layout: str, *values: Any):
+            """The profiles show what is saved: the deprecated Prompts tab's text may have changed in the other layout"""
+            if layout != PROFILES_LAYOUT:
+                return tuple(gr.update() for _ in profiles_outputs)
+            return show_profiles(*values)
+
+        def on_page_load(*values: Any):
+            """The page is built once, when Mantella starts: each time it is opened, it shows the layout and the texts saved since"""
+            deprecated = self.__config_loader.shows_deprecated_prompts_tab() if self.__config_loader is not None else False
+            return [gr.update(value=DEPRECATED_LAYOUT if deprecated else PROFILES_LAYOUT), gr.update(visible=not deprecated),
+                    gr.update(visible=deprecated), *[gr.update(value=setting.value) for setting, _box in deprecated_boxes],
+                    *show_profiles(*values)]
+
+        layouts_and_boxes = [profiles_ui, deprecated_ui, *[box for _setting, box in deprecated_boxes]]
+        # Only a click: the page load sets the switch too, and does its own filling in
+        switch_ui.input(on_switch, inputs=[switch_ui], outputs=layouts_and_boxes, show_progress="hidden").then(
+            on_profiles_shown, inputs=[switch_ui, *profiles_inputs], outputs=profiles_outputs, show_progress="hidden")
+        root = gr.context.Context.root_block
+        if root is not None:
+            root.load(on_page_load, inputs=profiles_inputs, outputs=[switch_ui, *layouts_and_boxes, *profiles_outputs], show_progress="hidden")
 
     def __embed_prompt_preview(self, config_value: ConfigValue, input_ui: Any) -> None:
-        """The Prompts tab: under a prompt, the text it sends to one AI model, and for a merged prompt in one chosen situation. Shared
-        sections are not expanded here, since the Prompts tab text is sent as it is"""
+        """The Prompts tab: under a prompt, the text it sends to one AI model, and for a merged prompt in one chosen situation, with its
+        shared sections filled in"""
         prompt_type = config_value.identifier
         if not PromptProfileManager.has_preview(prompt_type):
             return
         situations = PromptProfileManager.preview_situation_labels(prompt_type)
         manager = self.get_prompt_profile_manager()
-        with gr.Accordion(PREVIEW_TITLE, open=False):
+        with gr.Accordion(PREVIEW_TITLE, open=False, elem_classes=PREVIEW_CLASS):
+            opened_btn = gr.Button(visible=False, elem_classes=PREVIEW_OPENED_CLASS)
             situation_ui = gr.Dropdown(choices=situations, value=situations[0] if situations else None, label="Show as", allow_custom_value=False,
                                        visible=bool(situations))
-            model_ui = gr.Textbox(**PREVIEW_MODEL_BOX)
+            model_ui = gr.Dropdown(choices=self.__preview_model_choices(prompt_type), value=PREVIEW_CURRENT_MODEL, **PREVIEW_MODEL_BOX)
             preview_ui = gr.Textbox(
-                value=manager.preview_text(prompt_type, str(config_value.value), situations[0] if situations else None, expand_sections=False),
+                value=manager.preview_text(prompt_type, str(config_value.value), situations[0] if situations else None,
+                                           model=self.__current_model(prompt_type), current=self.__current_conditions()),
                 label=PREVIEW_TEXT_LABEL,
                 lines=12,
                 max_lines=12,
@@ -1240,9 +1370,13 @@ class SettingsUIConstructor(ConfigValueVisitor):
                 elem_classes="multiline-textbox"
             )
         def refresh(text: str, situation: str, model: str):
-            return manager.preview_text(prompt_type, text or "", situation or "", expand_sections=False, model=model or "")
+            return manager.preview_text(prompt_type, text or "", situation or "", model=self.__preview_model(prompt_type, model),
+                                        current=self.__current_conditions())
+        def on_preview_open(text: str, situation: str, model: str): # Each time it is opened, as settings on other pages change it
+            return gr.update(choices=self.__preview_model_choices(prompt_type)), refresh(text, situation, model)
         for trigger in (situation_ui.change, model_ui.change, input_ui.change):
             trigger(refresh, inputs=[input_ui, situation_ui, model_ui], outputs=[preview_ui], show_progress="hidden")
+        opened_btn.click(on_preview_open, inputs=[input_ui, situation_ui, model_ui], outputs=[model_ui, preview_ui], show_progress="hidden")
 
     def __render_tts_page(self, config_value: ConfigValueGroup) -> bool:
         """The Text-to-Speech page (see tts_definitions for its order): its settings, and the voice parts that keep their own files next
@@ -1423,9 +1557,6 @@ class SettingsUIConstructor(ConfigValueVisitor):
     def visit_ConfigValueGroup(self, config_value: ConfigValueGroup):
         if not config_value.is_hidden:
             if self.__render_tts_page(config_value) or self.__render_stt_page(config_value):
-                return
-            if config_value.name == "Prompt Profiles":
-                self.render_prompt_profile_editor(config_value)
                 return
             if config_value.name == "Model Profiles":
                 if config_value.description:

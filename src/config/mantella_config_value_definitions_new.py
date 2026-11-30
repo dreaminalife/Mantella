@@ -132,6 +132,12 @@ class MantellaConfigValueDefinitionsNew:
             "",
             []
         ))
+        hidden_category.add_config_value(ConfigValueBool(
+            "prompts_deprecated_view",
+            "Prompts Tab Shows The Deprecated Layout",
+            "The Prompts tab opens on the deprecated layout instead of the prompt profiles.",
+            False
+        ))
         hidden_category.add_config_value(ConfigValueString(
             "bio_editor_player_name",
             "Bio Editor Player Name",
@@ -185,12 +191,18 @@ class MantellaConfigValueDefinitionsNew:
         llm_category.add_config_value(OtherDefinitions.get_inner_monologue_enabled_config_value())
         llm_category.add_config_value(OtherDefinitions.get_personal_reflection_enabled_config_value())
         # Folded parts of the page, in the order of the loop below. Switches beside switches and boxes beside boxes
-        thoughts = [
-            OtherDefinitions.get_inner_monologue_load_count_config_value().in_row("thoughts_sending_row"),
-            OtherDefinitions.get_personal_reflection_load_mode_config_value().in_row("thoughts_sending_row"),
+        turn_thought_settings = [ # Only shown while Turn Thoughts is on
             LLMDefinitions.get_read_thoughts_after_sentence_cap_config_value().in_row("turn_thoughts_switches_row"),
             LLMDefinitions.get_game_master_include_turn_thoughts_config_value().in_row("turn_thoughts_switches_row"),
             LLMDefinitions.get_turn_thoughts_to_keep_config_value(),
+        ]
+        for setting in turn_thought_settings:
+            setting.shown_when = "turn_thoughts"
+        thoughts = [
+            OtherDefinitions.get_inner_monologue_load_count_config_value().in_row("thoughts_sending_row"),
+            OtherDefinitions.get_personal_reflection_load_mode_config_value().in_row("thoughts_sending_row"),
+            LLMDefinitions.get_turn_thoughts_config_value(),
+            *turn_thought_settings,
         ]
         quality_of_life = [
             LLMDefinitions.get_multi_npc_bios_only_config_value(),
@@ -386,13 +398,17 @@ class MantellaConfigValueDefinitionsNew:
         prompts_category.add_config_value(PromptDefinitions.get_radiant_end_prompt_config_value())
         prompts_category.add_config_value(PromptDefinitions.get_decensor_handshake_prompt_config_value())
         prompts_category.add_config_value(PromptDefinitions.get_decensor_assistant_prompt_config_value())
+        for prompt in prompts_category.value: # A prompt the player never changed gets every improvement of its built-in text
+            prompt.follow_built_in()
         result.add_base_group(prompts_category)
 
         prompt_profiles_category = ConfigValueGroup(
             "Prompt Profiles",
             "Prompt Profiles",
-            "Create named prompt profiles and activate them per prompt type. If nothing is activated for a type, Mantella uses the Prompts tab. The Prompts tab stays independently editable; an active profile is only used at runtime and is not changed by editing the Prompts tab.",
-            on_value_change_callback
+            "Keep several versions of each prompt, and pick the one Mantella uses in **Active profile**. "
+            "**Default** is Mantella's own prompt. **Prompt from the deprecated Prompts tab** is your text from the older layout.",
+            on_value_change_callback,
+            page="Prompts" # Not a tab of its own: the Prompts tab shows it, with the deprecated layout behind a switch
         )
         result.add_base_group(prompt_profiles_category)
 

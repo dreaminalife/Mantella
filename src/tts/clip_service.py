@@ -21,7 +21,7 @@ from src.tts import audio_cleanup, voice_effects
 from src.tts.registry import VoiceServiceInfo, voice_services
 from src.tts.synthesization_options import SynthesizationOptions
 from src.tts.ttsable import TTSable
-from src.tts.voice_folders import pronunciation_folder, voice_clips_folder
+from src.tts.voice_folders import mod_pronunciation_folder, pronunciation_folder, voice_clips_folder
 from src.tts.voice_picker import NAMED, OWN_CLIP, STAND_INS, VoicePick, VoicePicker, VoiceSpeaker, file_value
 from src.tts.voice_style import ServiceStyle, style_for
 from src.tts.word_lists import replace_words, shared_word_lists
@@ -108,7 +108,7 @@ class ClipVoiceService(TTSable):
         self._info = info
         self._clips = clips or shared_clip_store(voice_clips_folder(config.save_folder))
         self._clip_requests = clip_requests_for(self._clips)
-        self._words = shared_word_lists(pronunciation_folder(config.save_folder))
+        self._words = shared_word_lists(pronunciation_folder(config.save_folder), mod_pronunciation_folder(config.mod_path_base, config.game))
         self._picker = VoicePicker(self._clips, self.built_in_voice, self.has_voice)
         self._pick: VoicePick | None = None
         self._voice_text: str | None = None # the line with its sounds and directions, for the line being spoken

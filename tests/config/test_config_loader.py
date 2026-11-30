@@ -1,4 +1,5 @@
 from src.config.config_loader import ConfigLoader
+from src.config.types.config_value_path import ConfigValuePath
 import os
 import sys
 import json
@@ -111,9 +112,12 @@ def test_definitions_property(tmp_path):
 
 
 def test_have_all_config_values_loaded_correctly(default_config: ConfigLoader):
-    '''Test the have_all_config_values_loaded_correctly property'''
-    # For a newly created config with default values, this should be true
-    assert default_config.have_all_config_values_loaded_correctly == True
+    '''Test that a newly created config with default values loads without problems'''
+    # A folder setting is checked against the folders on this PC: its built-in path (e.g. the Skyrim mod folder) only exists on a PC set up that way
+    definitions = default_config.definitions
+    violations = {identifier: problems for identifier, problems in definitions.constraint_violations.items()
+                  if not isinstance(definitions.get_config_value_definition(identifier), ConfigValuePath)}
+    assert violations == {}
 
 
 def test_drop_last_sentences_single_defaults_to_zero(default_config: ConfigLoader):

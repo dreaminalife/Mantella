@@ -84,15 +84,21 @@ def conditions_for(config, characters: Iterable["Character"]) -> set[str]:
     their mood, directions when one can take directions, word_styles when one can say a few words in a style"""
     conditions: set[str] = set()
     for character in _npcs(characters):
-        tags = tags_for(config, character)
-        if tags.sounds:
-            conditions.add(AUDIO_TAGS)
-        if tags.moods:
-            conditions.add(MOODS)
-        if tags.directions:
-            conditions.add(DIRECTIONS)
-        if tags.styles:
-            conditions.add(WORD_STYLES)
+        conditions |= conditions_of(tags_for(config, character))
+    return conditions
+
+
+def conditions_of(tags: VoiceTags) -> set[str]:
+    """The prompt conditions one voice makes true with what it takes"""
+    conditions: set[str] = set()
+    if tags.sounds:
+        conditions.add(AUDIO_TAGS)
+    if tags.moods:
+        conditions.add(MOODS)
+    if tags.directions:
+        conditions.add(DIRECTIONS)
+    if tags.styles:
+        conditions.add(WORD_STYLES)
     return conditions
 
 

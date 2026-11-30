@@ -104,7 +104,15 @@ class ConfigFileWriter(ConfigValueVisitor):
         if len(default_value) > 0:
             default_value[0] = default_value[0].replace(";   ", ";   default = ")
         
-        parsed_value = str(config_value.value)
+        saved_value = config_value.value
+        if config_value.follows_built_in and config_value.value == config_value.default_value:
+            if config_value.refused_text is None:
+                # Not saved: a missing value is the built-in one, so a newer built-in text reaches this player too
+                default_value.append(f";   {config_value.identifier} is not set, so it uses the built-in text above, which newer versions of Mantella can improve. "
+                                     f"Change it in Mantella's settings to keep your own.{self.NEWLINE}")
+                return default_value
+            saved_value = config_value.refused_text # The player's own text, which can't be used as it is: kept for them to fix
+        parsed_value = str(saved_value)
         if len(parsed_value) == 0:
             default_value.append(f"{config_value.identifier} =\n")
         else:

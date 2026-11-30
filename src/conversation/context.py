@@ -28,6 +28,8 @@ log = get_topic_logger(LogTopic.CONVERSATION)
 ai_replies_log = get_topic_logger(LogTopic.AI_REPLIES)
 ai_replies_prompt_log = get_prompt_logger(LogTopic.AI_REPLIES)
 characters_log = get_topic_logger(LogTopic.CHARACTERS)
+voices_log = get_topic_logger(LogTopic.VOICES)
+_voice_tag_warnings: set[str] = set() # The prompts the player was already told don't mention voice tags: once each per run
 
 NOBODY_DESCRIBED = "nobody" # {nearby_bios} when none of the people nearby the Game Master may pick are described
 
@@ -775,6 +777,19 @@ class context:
         except ValueError:
             raise PromptSectionError("unmatched brace")
 
+    @staticmethod
+    def __warn_if_voice_tags_untold(prompt_type: str, prompt: str, conditions: set[str]) -> None:
+        """Audio tags or Directions on for a voice here, but the prompt doesn't tell the AI about voice tags: they'd never be used.
+        Said once per prompt. *prompt*: with its shared sections expanded"""
+        if prompt_type in _voice_tag_warnings or not conditions & {voice_tags.AUDIO_TAGS, voice_tags.DIRECTIONS}:
+            return
+        if PromptDefinitions.has_voice_tag_part(prompt):
+            return
+        _voice_tag_warnings.add(prompt_type)
+        names = {identifier: name for identifier, name, _allowed in PromptDefinitions.get_prompt_profile_types()}
+        voices_log.warning(f"Audio tags or Directions are on, but your {names.get(prompt_type, prompt_type)} doesn't tell the AI about voice tags, "
+                           "so NPCs won't use them. Add {reply_format} to it, or set it back to Default.")
+
     @utils.time_it
     def generate_system_message(self, prompt: str, actions_for_prompt: list[Action], should_log: bool = False, messages_for_lorebook = None, prompt_type: str | None = None,
                                 focus_character: Character | None = None, conditions: set[str] | None = None, tools_offered: bool = False) -> str:
@@ -851,6 +866,8 @@ class context:
         voice_moods = voice_tags.moods_text(self.__config, speakers)
         voice_styles = voice_tags.styles_text(self.__config, speakers)
         conditions = set(conditions or ()) | voice_tags.conditions_for(self.__config, speakers)
+        if getattr(self.__config, "turn_thoughts", True): # The Turn Thoughts switch: {if turn_thoughts} in {reply_format}
+            conditions.add("turn_thoughts")
         variable_values = {
             "player_name": player_name,
             "player_description": player_description,
@@ -883,6 +900,7 @@ class context:
         }
         if prompt_type:
             prompt = self.__config.prompt_profile_manager.resolve_prompt(prompt_type, prompt)
+            self.__warn_if_voice_tags_untold(prompt_type, prompt, conditions)
         # The conditional blocks are always applied, also when no conditions were passed, so no {if ...} tag reaches the LLM. The model
         # blocks are kept for when the request is made
         prompt = PromptDefinitions.apply_prompt_conditions(prompt_type, prompt, conditions)
@@ -943,23 +961,24 @@ class context:
             else:
                 break
         
+        # So the log can say which prompt each request sent
+        labeled = label_prompt(result, self.__config.prompt_profile_manager, prompt_type, conditions,
+                               focus_character.name if focus_character else "") if prompt_type else None
         should_log_prompt = should_log or self.__config.consume_log_next_system_prompt()
         if should_log_prompt:
             # The model blocks ({if model has ...}) are chosen when the request is made. The log shows the text this conversation's model gets
             model = self.__client.model_name
             shown = apply_model_conditions(result, model)
             for_model = f", as {model} gets it" if shown != result else ""
-            ai_replies_prompt_log.info(f'Prompt sent to LLM ({self.__client.get_count_tokens(shown)} tokens{for_model}): {shown.strip()}')
+            name = f" for {labeled.label}" if labeled is not None else ""
+            ai_replies_prompt_log.info(f'Prompt{name} ({self.__client.get_count_tokens(shown)} tokens{for_model}): {shown.strip()}')
         if have_summaries_been_dropped and have_bios_been_dropped:
             log.warning(f'Both the bios and summaries of the NPCs selected could not fit into the maximum prompt size of {int(round(self.__client.token_limit * self.TOKEN_LIMIT_PERCENT, 0))} tokens. NPCs will not remember previous conversations and will have limited knowledge of who they are.')
         elif have_summaries_been_dropped:
             log.warning(f'The summaries of the NPCs selected could not fit into the maximum prompt size of {int(round(self.__client.token_limit * self.TOKEN_LIMIT_PERCENT, 0))} tokens. NPCs will not remember previous conversations.')
         if nearby_bios and nearby_bios != NOBODY_DESCRIBED and step >= 2:
             log.warning(f'The bios and memories of the people nearby could not fit into the maximum prompt size of {int(round(self.__client.token_limit * self.TOKEN_LIMIT_PERCENT, 0))} tokens. The Game Master only knows their names.')
-        if prompt_type:
-            # So the log can say which prompt each request sent
-            return label_prompt(result, self.__config.prompt_profile_manager, prompt_type, conditions, focus_character.name if focus_character else "")
-        return result
+        return labeled if labeled is not None else result
     
     def __get_nearby_bios_text(self, player_name: str) -> str:
         """Shout: the bios and memories of the people nearby the Game Master may pick, the text of the {nearby_bios} prompt variable"""

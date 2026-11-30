@@ -5,6 +5,7 @@ from src.config.config_loader import ConfigLoader
 from src.config.definitions.game_definitions import GameEnum
 from src.config.definitions.tts_definitions import NPC_VOICES_PART
 from src.tts.model_catalog import ServiceModels
+from src.tts.voice_style import SPEED_HIGH, SPEED_LOW
 from src.ui.start_ui import StartUI
 from tests.ui.test_tts_page import PART_NAMES, SOUND_NAMES, part_of, service_of
 
@@ -371,7 +372,8 @@ def test_each_online_service_shows_its_key_then_how_npcs_sound(tmp_path):
     assert len(expressiveness) == 1 and not hidden(expressiveness[0]) # HeyGen's Expressiveness, a slider
     assert setting_in("HeyGen", gr.Dropdown, "Highest") and setting_in("Boson AI", gr.Dropdown, "Lively") # Similarity, Boson's Expressiveness
     assert setting_in("Iodine", gr.Slider, 1.0) # Temperature and Talking speed
-    speeds = [service_of(c) for c in blocks.blocks.values() if isinstance(c, gr.Slider) and c.label == "Talking speed" and service_of(c) in ("Pocket TTS", *online)]
+    speeds = [service_of(c) for c in blocks.blocks.values() # the page's sliders show their name beside them, not as their own label: found by Talking speed's range
+              if isinstance(c, gr.Slider) and (c.minimum, c.maximum) == (SPEED_LOW, SPEED_HIGH) and service_of(c) in ("Pocket TTS", *online)]
     assert sorted(speeds) == sorted(["Pocket TTS", *online]) # one in each service's part; each online service's is per model
     # TTS-2 Flash has no Delivery and no Directions, so they are hidden; they show with TTS-2
     delivery = setting_in("Inworld", gr.Dropdown, "Balanced")

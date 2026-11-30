@@ -1,4 +1,5 @@
-from src.prompt_profile_manager import PromptProfileManager
+from src.prompt_profile_manager import PromptProfileManager, PromptSectionError
+from src.config.definitions.prompt_definitions import PromptDefinitions
 from src.config.config_loader import ConfigLoader
 from src.config.definitions.game_definitions import GameEnum
 
@@ -35,10 +36,10 @@ def test_duplicate_name_rejected_when_not_overwriting(tmp_path):
 
 def test_same_name_allowed_on_different_types(tmp_path):
     manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
-    assert manager.save_profile("memory_prompt", "Default", "Summarize {name}.")[0]
-    assert manager.save_profile("skyrim_prompt", "Default", "You are {name}.")[0]
-    assert manager.get_profile_text("memory_prompt", "Default") == "Summarize {name}."
-    assert manager.get_profile_text("skyrim_prompt", "Default") == "You are {name}."
+    assert manager.save_profile("memory_prompt", "Mine", "Summarize {name}.")[0]
+    assert manager.save_profile("skyrim_prompt", "Mine", "You are {name}.")[0]
+    assert manager.get_profile_text("memory_prompt", "Mine") == "Summarize {name}."
+    assert manager.get_profile_text("skyrim_prompt", "Mine") == "You are {name}."
 
 
 def test_invalid_variable_rejected(tmp_path):
@@ -72,7 +73,7 @@ def test_default_edit_name_prefers_active_profile(tmp_path):
     manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
     manager.save_profile("skyrim_prompt", "Alpha", "You are {name} alpha.")
     manager.save_profile("skyrim_prompt", "Zeta", "You are {name} zeta.")
-    assert manager.get_default_edit_name("skyrim_prompt") == "Alpha"
+    assert manager.get_default_edit_name("skyrim_prompt") == PromptProfileManager.CLASSIC_LABEL # the active entry
 
     manager.set_active("skyrim_prompt", "Zeta")
     assert manager.get_default_edit_name("skyrim_prompt") == "Zeta"
@@ -82,9 +83,92 @@ def test_default_edit_name_prefers_active_profile(tmp_path):
     assert reloaded.get_default_edit_name("skyrim_prompt") == "Zeta"
 
 
-def test_default_edit_name_is_none_when_empty(tmp_path):
+def test_a_new_player_sees_the_deprecated_prompts_tab_text_active(tmp_path):
     manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
-    assert manager.get_default_edit_name("skyrim_prompt") is None
+    assert manager.get_default_edit_name("skyrim_prompt") == PromptProfileManager.CLASSIC_LABEL
+    assert manager.get_entry_names("skyrim_prompt") == [PromptProfileManager.CLASSIC_LABEL, PromptProfileManager.DEFAULT_LABEL]
+    assert manager.get_active_name("skyrim_prompt") is None
+
+
+def _config(tmp_path, profiles_path=None):
+    return ConfigLoader(str(tmp_path), game_override=GameEnum.SKYRIM, prompt_profiles_path=str(profiles_path or tmp_path / "prompt_profiles.json"))
+
+
+def test_the_two_entries_show_the_prompts_tab_text_and_the_built_in_text(tmp_path):
+    config = _config(tmp_path)
+    config.definitions.get_config_value_definition("memory_prompt").value = "Edited on the Prompts tab for {name}."
+    manager = config.prompt_profile_manager
+    built_in = config.definitions.get_config_value_definition("memory_prompt").default_value
+    assert manager.get_profile_text("memory_prompt", PromptProfileManager.CLASSIC_LABEL) == "Edited on the Prompts tab for {name}."
+    assert manager.get_profile_text("memory_prompt", PromptProfileManager.DEFAULT_LABEL) == built_in
+
+
+def test_activating_default_sends_the_built_in_text_and_keeps_the_prompts_tab_text(tmp_path):
+    config = _config(tmp_path)
+    setting = config.definitions.get_config_value_definition("memory_prompt")
+    setting.value = "Edited on the Prompts tab for {name}."
+    config.update_config_loader_with_changed_config_values()
+    assert config.memory_prompt == "Edited on the Prompts tab for {name}."
+
+    ok, msg, changed = config.prompt_profile_manager.set_active("memory_prompt", PromptProfileManager.DEFAULT_LABEL)
+    assert ok and changed, msg
+    config.notify_prompt_profiles_changed()
+    assert config.memory_prompt == setting.default_value
+    assert setting.value == "Edited on the Prompts tab for {name}."
+    assert _config(tmp_path).prompt_profile_manager.get_active_name("memory_prompt") == PromptProfileManager.DEFAULT_LABEL # kept
+
+    ok, msg, changed = config.prompt_profile_manager.set_active("memory_prompt", PromptProfileManager.CLASSIC_LABEL)
+    assert ok and changed, msg
+    config.notify_prompt_profiles_changed()
+    assert config.memory_prompt == "Edited on the Prompts tab for {name}."
+
+
+def test_saving_the_deprecated_prompts_tab_entry_changes_the_prompts_tab(tmp_path):
+    config = _config(tmp_path)
+    manager = config.prompt_profile_manager
+    label = PromptProfileManager.CLASSIC_LABEL
+    ok, msg, created = manager.save_from_editor("memory_prompt", label, label, "Saved from the profiles for {name}.")
+    assert ok and not created, msg
+    assert config.definitions.get_string_value("memory_prompt") == "Saved from the profiles for {name}."
+    assert manager.get_profile_names("memory_prompt") == []
+    ok, msg, _created = manager.save_from_editor("memory_prompt", label, label, "Use {not_a_real_variable}.")
+    assert not ok and "not_a_real_variable" in msg
+    assert config.definitions.get_string_value("memory_prompt") == "Saved from the profiles for {name}."
+
+
+def test_default_cant_be_changed_but_can_be_copied(tmp_path):
+    config = _config(tmp_path)
+    manager = config.prompt_profile_manager
+    default = PromptProfileManager.DEFAULT_LABEL
+    ok, msg, _created = manager.save_from_editor("memory_prompt", default, default, "Changed {name}.")
+    assert not ok and "can't be changed" in msg
+    ok, msg, created = manager.save_from_editor("memory_prompt", default, "My copy", "Changed {name}.")
+    assert ok and created, msg
+    assert manager.get_profile_text("memory_prompt", "My copy") == "Changed {name}."
+
+
+def test_the_two_entries_cant_be_renamed_deleted_or_used_as_a_name(tmp_path):
+    manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
+    manager.save_profile("memory_prompt", "Mine", "Summarize {name}.")
+    for label in PromptProfileManager.FIXED_NAMES:
+        assert not manager.rename_profile("memory_prompt", label, "Other")[0]
+        assert not manager.delete_profile("memory_prompt", label)[0]
+        assert not manager.save_profile("memory_prompt", label, "Summarize {name}.")[0]
+        assert not manager.rename_profile("memory_prompt", "Mine", label)[0]
+
+
+def test_a_saved_profile_named_default_gets_yours_added_and_stays_active(tmp_path):
+    import json
+    path = tmp_path / "prompt_profiles.json"
+    path.write_text(json.dumps({"profiles": {"memory_prompt": {"Default": "Mine {name}.", "Default (yours)": "Older {name}."}},
+                                "active": {"memory_prompt": "Default"}}), encoding="utf-8")
+    manager = PromptProfileManager(str(path))
+    assert manager.get_profile_names("memory_prompt") == ["Default (yours 2)", "Default (yours)"]
+    assert manager.get_profile_text("memory_prompt", "Default (yours 2)") == "Mine {name}."
+    assert manager.get_active_name("memory_prompt") == "Default (yours 2)"
+    # Saved under the new name: from now on "Default" is Mantella's own prompt
+    reloaded = PromptProfileManager(str(path))
+    assert reloaded.get_active_name("memory_prompt") == "Default (yours 2)"
 
 
 def test_activate_and_delete_active_falls_back(tmp_path):
@@ -574,11 +658,46 @@ def test_deleted_section_makes_profile_invalid_and_resolve_names_it(tmp_path):
         assert "{roleplay_section}" in str(error)
 
 
-def test_resolve_skips_prompts_tab_when_no_profile_is_active(tmp_path):
+def test_resolve_expands_shared_sections_in_the_prompts_tab_too(tmp_path):
     manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
     assert manager.save_section("roleplay_section", "Stay in character.")[0]
-    resolved = manager.resolve_prompt("skyrim_prompt", "You are {name}. {roleplay_section}")
-    assert resolved == "You are {name}. {roleplay_section}"
+    resolved = manager.resolve_prompt("skyrim_prompt", "You are {name}. {roleplay_section}") # No active profile: the Prompts tab text
+    assert resolved == "You are {name}. Stay in character."
+
+
+def test_a_prompts_tab_prompt_with_a_deleted_section_is_refused(tmp_path):
+    manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
+    assert manager.save_section("roleplay_section", "Stay in character.")[0]
+    assert manager.delete_section("roleplay_section")[0]
+    try:
+        manager.resolve_prompt("skyrim_prompt", "You are {name}. {roleplay_section}")
+        assert False, "expected PromptSectionError"
+    except PromptSectionError as error:
+        assert error.variable == "roleplay_section"
+
+
+def test_a_fallout_4_prompt_keeps_its_text(tmp_path):
+    manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
+    assert manager.save_section("roleplay_section", "Stay in character.")[0]
+    assert manager.resolve_prompt("fallout4_prompt", "You are {name}. {roleplay_section}") == "You are {name}. {roleplay_section}"
+
+
+def test_the_prompts_tab_accepts_a_shared_section_and_checks_its_text(tmp_path):
+    manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
+    assert manager.save_section("roleplay_section", "Stay in character.")[0]
+    assert manager.save_section("event_section", "{event}")[0] # Allowed in some prompts, not in the Skyrim Prompt
+    checker = PromptDefinitions.PromptChecker(PromptDefinitions.ALLOWED_PROMPT_VARIABLES, "skyrim_prompt")
+    assert not checker.apply_constraint("You are {name}. {roleplay_section}").is_success # Not told about the sections yet
+    checker.use_shared_sections(manager)
+    assert checker.apply_constraint("You are {name}. {roleplay_section}").is_success
+    assert not checker.apply_constraint("You are {name}. {event_section}").is_success
+    assert not checker.apply_constraint("You are {name}. {no_such_section}").is_success
+
+
+def test_the_prompts_tab_preview_fills_in_shared_sections(tmp_path):
+    manager = PromptProfileManager(str(tmp_path / "prompt_profiles.json"))
+    assert manager.save_section("roleplay_section", "Stay in character.")[0]
+    assert manager.preview_text("resummarize_prompt", "Summarize.\n{roleplay_section}", None) == "Summarize.\nStay in character."
 
 
 def test_decensor_prompts_are_profile_types_and_overlay_the_prompts_tab(tmp_path):

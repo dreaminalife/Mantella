@@ -22,6 +22,7 @@ from src.conversation.npc_event import NpcEvent, generate_conversation_event
 from src.games.equipment import Equipment
 from src.llm.messages import SystemMessage, UserMessage
 from src.config.definitions.conversation_definitions import MAX_NPC_TURNS_KINDS, max_npc_turns_identifier
+from src.config.definitions.action_definitions import ACTION_KINDS, ORIGINAL_ACTIONS, actions_key
 
 SNAPSHOT_FOLDER = Path(__file__).parent / "prompt_snapshots"
 UPDATE = os.environ.get("UPDATE_PROMPT_SNAPSHOTS") == "1"
@@ -83,6 +84,9 @@ def watched_event(joined: bool = False) -> NpcEvent:
 @pytest.fixture
 def make_context(default_config, llm_client, default_rememberer, english_language_info):
     default_config.multi_conversation_director_mode = False
+    # Only the actions Mantella ships: another mod's action files in this PC's data/actions folder (e.g. Actions For Mantella's) stay out
+    for kind in ACTION_KINDS:
+        setattr(default_config, actions_key(kind), [name for name in getattr(default_config, actions_key(kind)) if name in ORIGINAL_ACTIONS])
     def make(npcs: list[str], with_player: bool = True) -> Context:
         return build_context(default_config, llm_client, default_rememberer, english_language_info, npcs, with_player)
     return make

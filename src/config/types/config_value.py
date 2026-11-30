@@ -30,6 +30,16 @@ class ConfigValue(ABC, Generic[T]):
         # or a tuple of these, which must all hold
         self.shown_when: str | tuple[str, ...] | None = None
         self.shown_in: str | None = None # The name of a folded part of its page this setting shows in (before the advanced and basic tags). Only the page changes: config.ini keeps it in its section
+        # Saved in config.ini only once the player changes it: until then it follows the built-in value, so a newer one reaches them
+        self.follows_built_in: bool = False
+        # The player's own text from config.ini that this setting refused (e.g. a variable the prompt doesn't take any more). The built-in
+        # value is used meanwhile, and config.ini keeps this text until the player changes the setting, so their work is never lost
+        self.refused_text: str | None = None
+
+    def follow_built_in(self) -> "ConfigValue[T]":
+        """Saves this setting in config.ini only once the player changes it, so every newer built-in value reaches whoever never did"""
+        self.follows_built_in = True
+        return self
 
     def in_folded_part(self, name: str) -> "ConfigValue[T]":
         """Shows this setting in a folded part of its page with this name, e.g. XTTS"""
@@ -58,8 +68,9 @@ class ConfigValue(ABC, Generic[T]):
         return self.__value
     
     @value.setter
-    def value(self, value:T):        
+    def value(self, value:T):
         self.__value = value
+        self.refused_text = None # The player changed it: their new value replaces the text that was refused
         if self._on_value_change_callback:
             self._on_value_change_callback()
     

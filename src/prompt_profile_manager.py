@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Optional
 
 from src.config.config_value_constraint import ConfigValueConstraintResult
-from src.config.definitions.prompt_definitions import PromptDefinitions
+from src.config.definitions.prompt_definitions import BuiltInSections, IBuiltInSections, ISharedSections, PromptDefinitions
+from src.config.prompt_texts import IPromptTexts
 from src.config.definitions.prompt_request_examples import get_request_examples_markdown
 from src.logs.log_topic import LogTopic
 from src.logs.topic_logger import get_topic_logger
@@ -21,13 +22,20 @@ from src.prompt_conditions import RESERVED_SECTION_NAMES, near_miss_problem, str
 from src.prompt_errors import PromptConditionError, PromptSectionError # Re-exported: imported from here throughout
 
 
-class PromptProfileManager:
-    """Named prompt overlays stored in JSON. Does not modify the Prompts tab."""
+class PromptProfileManager(ISharedSections):
+    """Named prompt overlays stored in JSON, and the shared sections that both they and the Prompts tab can use.
+    Each prompt type's list starts with two entries of Mantella's: the deprecated Prompts tab's text (active when nothing else is)
+    and Mantella's built-in text. Both need the prompt texts (use_prompt_texts); without them they have no text"""
 
-    NONE_ACTIVE_LABEL = "None (use Prompts tab)"
-    RESERVED_NAMES = {NONE_ACTIVE_LABEL, "None"}
+    CLASSIC_LABEL = "Prompt from the deprecated Prompts tab"
+    DEFAULT_LABEL = "Default"
+    FIXED_NAMES = (CLASSIC_LABEL, DEFAULT_LABEL)
+    RESERVED_NAMES = {CLASSIC_LABEL, DEFAULT_LABEL, "None"}
+    CURRENT_SETTINGS_LABEL = "Your current settings" # The preview's first situation: what Director Mode and the TTS Service make true now
 
-    def __init__(self, storage_path: Optional[str] = None):
+    def __init__(self, storage_path: Optional[str] = None, texts: IPromptTexts | None = None, built_in_sections: IBuiltInSections | None = None):
+        self._texts = texts
+        self._built_in_sections: IBuiltInSections = built_in_sections or BuiltInSections() # Mantella's own, such as reply_format
         if storage_path is None:
             if getattr(sys, 'frozen', False):
                 exe_dir = os.path.dirname(sys.executable)
@@ -41,7 +49,7 @@ class PromptProfileManager:
 
         self._profiles: dict[str, dict[str, str]] = {}
         self._active: dict[str, Optional[str]] = {}
-        self._sections: dict[str, str] = {}
+        self._sections: dict[str, str] = {} # The player's: their own sections, and Mantella's they edited
         self._load()
 
     @staticmethod
@@ -101,39 +109,66 @@ class PromptProfileManager:
 
     @staticmethod
     def preview_situation_labels(prompt_type: str) -> list[str]:
-        """The situations a merged prompt can be previewed as, in plain words. Empty for a prompt type without situation conditions"""
-        return [label for label, _conditions in PromptDefinitions.PREVIEW_SITUATIONS.get(prompt_type, [])]
+        """The situations a merged prompt can be previewed as, in plain words, first the current settings where they change it.
+        Empty for a prompt type without situation conditions"""
+        labels = [label for label, _conditions in PromptDefinitions.PREVIEW_SITUATIONS.get(prompt_type, [])]
+        if PromptDefinitions.previews_current_settings(prompt_type):
+            labels.insert(0, PromptProfileManager.CURRENT_SETTINGS_LABEL)
+        return labels
 
     @staticmethod
     def has_preview(prompt_type: str) -> bool:
         """Every prompt sent to an AI model can be previewed: as a model, and for a merged prompt in a situation"""
         return PromptProfileManager.is_known_type(prompt_type) and prompt_type not in PromptDefinitions.PROMPTS_WITHOUT_BLOCKS
 
-    def preview_text(self, prompt_type: str, text: str, situation: str | None, expand_sections: bool = True, model: str = "") -> str:
+    def preview_text(self, prompt_type: str, text: str, situation: str | None, model: str = "",
+                     current: frozenset[str] = frozenset()) -> str:
         """The prompt as it reads in one situation, for one AI model: shared sections expanded and only the branches for them kept.
         Variables stay as {name}, since there is no conversation to fill them from. Shared by the profile editor and the Prompts tab
 
         Args:
             situation (str | None): one of preview_situation_labels. Ignored for a prompt without situations
-            expand_sections (bool): False for the Prompts tab, whose text is sent without expanding shared sections
             model (str): the model's name, as written in the model setting. Empty to show the model blocks as they are written
+            current (frozenset[str]): the conditions the settings make true now, for the situation CURRENT_SETTINGS_LABEL
         """
         if not PromptProfileManager.has_preview(prompt_type):
             return ""
         situations = PromptDefinitions.PREVIEW_SITUATIONS.get(prompt_type, [])
         conditions: frozenset[str] | None = frozenset()
-        if situations:
+        if situations and situation == PromptProfileManager.CURRENT_SETTINGS_LABEL and PromptDefinitions.previews_current_settings(prompt_type):
+            conditions = PromptDefinitions.current_settings_conditions(prompt_type, current)
+        elif situations:
             conditions = dict(situations).get(situation or "")
             if conditions is None:
                 return ""
-        expanded = self.expand_sections(text or "") if expand_sections else (text or "")
+        expanded = self.expand_sections(text or "")
         try:
             return PromptDefinitions.preview_prompt_conditions(prompt_type, expanded, conditions, (model or "").strip())
         except PromptConditionError as e:
             return f"No preview: {e.problem}"
 
+    def use_prompt_texts(self, texts: IPromptTexts) -> None:
+        """The deprecated Prompts tab's texts and the built-in ones, for the two entries at the top of each list"""
+        self._texts = texts
+
     def reload(self) -> None:
         self._load()
+
+    def _rename_reserved_profiles(self) -> dict[str, dict[str, str]]:
+        """A profile of the player's with the name of one of Mantella's entries (e.g. "Default", saved before that entry existed)
+        gets " (yours)" added. Returns, by prompt type, the new name of each renamed profile"""
+        renamed: dict[str, dict[str, str]] = {}
+        for prompt_type, named_prompts in self._profiles.items():
+            for name in [name for name in named_prompts if name in self.RESERVED_NAMES]:
+                new_name = f"{name} (yours)"
+                number = 2
+                while new_name in named_prompts:
+                    new_name = f"{name} (yours {number})"
+                    number += 1
+                named_prompts[new_name] = named_prompts.pop(name)
+                renamed.setdefault(prompt_type, {})[name] = new_name
+                log.info("Renamed prompt profile '%s' to '%s' for %s: '%s' is now Mantella's own entry", name, new_name, prompt_type, name)
+        return renamed
 
     def _load(self) -> None:
         self._profiles = {identifier: {} for identifier, _name, _allowed in self.prompt_types()}
@@ -155,13 +190,15 @@ class PromptProfileManager:
                         for name, text in named_prompts.items()
                         if str(name).strip()
                     }
+            renamed = self._rename_reserved_profiles()
             active_data = data.get("active", {})
             if isinstance(active_data, dict):
                 for prompt_type, name in active_data.items():
                     if prompt_type not in self._active:
                         continue
-                    if name and str(name) in self._profiles.get(prompt_type, {}):
-                        self._active[prompt_type] = str(name)
+                    name = renamed.get(prompt_type, {}).get(str(name), str(name)) if name else None
+                    if name and (name == self.DEFAULT_LABEL or name in self._profiles.get(prompt_type, {})):
+                        self._active[prompt_type] = name
                     else:
                         self._active[prompt_type] = None
             sections_data = data.get("sections", {})
@@ -171,6 +208,8 @@ class PromptProfileManager:
                     for name, text in sections_data.items()
                     if str(name).strip()
                 }
+            if renamed:
+                self._save()
             log.debug("Loaded prompt profiles from %s", self.storage_path)
         except Exception as e:
             log.error("Error loading prompt profiles from %s: %s", self.storage_path, e)
@@ -210,26 +249,32 @@ class PromptProfileManager:
         return ConfigValueConstraintResult()
 
     def get_profile_names(self, prompt_type: str) -> list[str]:
+        """The player's own profiles"""
         return sorted(self._profiles.get(prompt_type, {}).keys(), key=str.lower)
+
+    def get_entry_names(self, prompt_type: str) -> list[str]:
+        """What the lists show: Mantella's two entries, then the player's own profiles"""
+        return list(self.FIXED_NAMES) + self.get_profile_names(prompt_type)
 
     def get_profile_text(self, prompt_type: str, name: str) -> Optional[str]:
         if not name:
             return None
+        if name in self.FIXED_NAMES:
+            if self._texts is None or not self.is_known_type(prompt_type):
+                return None
+            return self._texts.saved_text(prompt_type) if name == self.CLASSIC_LABEL else self._texts.built_in_text(prompt_type)
         return self._profiles.get(prompt_type, {}).get(name)
 
     def get_active_name(self, prompt_type: str) -> Optional[str]:
+        """The active profile, or Default. None when the deprecated Prompts tab's text is active"""
         name = self._active.get(prompt_type)
-        if name and name in self._profiles.get(prompt_type, {}):
+        if name and (name == self.DEFAULT_LABEL or name in self._profiles.get(prompt_type, {})):
             return name
         return None
 
-    def get_default_edit_name(self, prompt_type: str) -> Optional[str]:
-        """Profile to show in the editor: the active one, or the first name if none is active."""
-        names = self.get_profile_names(prompt_type)
-        active = self.get_active_name(prompt_type)
-        if active in names:
-            return active
-        return names[0] if names else None
+    def get_default_edit_name(self, prompt_type: str) -> str:
+        """The entry to show in the editor: the active one"""
+        return self.get_active_name(prompt_type) or self.CLASSIC_LABEL
 
     def get_active_text(self, prompt_type: str) -> Optional[str]:
         name = self.get_active_name(prompt_type)
@@ -265,6 +310,9 @@ class PromptProfileManager:
 
         Returns (success, message, created_new).
         """
+        if selected in self.FIXED_NAMES and (name or "").strip() == selected:
+            ok, msg = self._save_fixed_entry(prompt_type, selected, text)
+            return ok, msg, False
         name_result = self.validate_name(name)
         if not name_result.is_success:
             return False, name_result.error_message, False
@@ -282,9 +330,26 @@ class PromptProfileManager:
         ok, msg = self.save_profile(prompt_type, stripped_name, text, overwrite=False)
         return ok, msg, ok
 
+    def _save_fixed_entry(self, prompt_type: str, name: str, text: str) -> tuple[bool, str]:
+        """The deprecated Prompts tab's text is saved there. Default is Mantella's and stays as it is"""
+        if name == self.DEFAULT_LABEL:
+            return False, f"'{name}' is Mantella's own prompt and can't be changed. To make your own version, type a new name and click Save."
+        if self._texts is None or not self.is_known_type(prompt_type):
+            return False, "The deprecated Prompts tab is not available."
+        text_result = self.validate_text(prompt_type, text)
+        if not text_result.is_success:
+            return False, text_result.error_message
+        result = self._texts.save_text(prompt_type, text or "")
+        if not result.is_success:
+            return False, result.error_message
+        log.info("Saved the deprecated Prompts tab's text for %s", prompt_type)
+        return True, f"Updated '{name}'."
+
     def rename_profile(self, prompt_type: str, old_name: str, new_name: str) -> tuple[bool, str]:
         if not self.is_known_type(prompt_type):
             return False, "Unknown prompt type."
+        if old_name in self.FIXED_NAMES:
+            return False, f"'{old_name}' can't be renamed. To make your own version, type a new name and click Save."
         if not old_name or old_name not in self._profiles.get(prompt_type, {}):
             return False, "Select a profile to rename."
         name_result = self.validate_name(new_name)
@@ -306,6 +371,8 @@ class PromptProfileManager:
     def delete_profile(self, prompt_type: str, name: str) -> tuple[bool, str]:
         if not self.is_known_type(prompt_type):
             return False, "Unknown prompt type."
+        if name in self.FIXED_NAMES:
+            return False, f"'{name}' can't be deleted."
         if not name or name not in self._profiles.get(prompt_type, {}):
             return False, "Select a profile to delete."
         del self._profiles[prompt_type][name]
@@ -316,17 +383,19 @@ class PromptProfileManager:
             return False, "Could not save prompt profiles. Check the log."
         log.info("Deleted prompt profile '%s' for %s", name, prompt_type)
         if was_active:
-            return True, f"Deleted '{name}'. This type now uses the Prompts tab."
+            return True, f"Deleted '{name}'. '{self.CLASSIC_LABEL}' is active again."
         return True, f"Deleted '{name}'."
 
     def set_active(self, prompt_type: str, name: Optional[str]) -> tuple[bool, str, bool]:
-        """Activate a profile or None to use the Prompts tab.
+        """Activate a profile, Default, or the deprecated Prompts tab's text (CLASSIC_LABEL or None).
 
         Returns (success, message, changed).
         """
         if not self.is_known_type(prompt_type):
             return False, "Unknown prompt type.", False
-        if name:
+        if name == self.CLASSIC_LABEL:
+            name = None
+        if name and name != self.DEFAULT_LABEL:
             if name not in self._profiles.get(prompt_type, {}):
                 return False, f"Profile '{name}' does not exist for this prompt type.", False
             text_result = self.validate_text(prompt_type, self._profiles[prompt_type][name])
@@ -334,25 +403,47 @@ class PromptProfileManager:
                 return False, text_result.error_message, False
         current = self.get_active_name(prompt_type)
         if current == name:
-            if name:
-                return True, f"'{name}' is already active.", False
-            return True, "Already using the Prompts tab for this type.", False
+            return True, f"'{name or self.CLASSIC_LABEL}' is already active.", False
         self._active[prompt_type] = name
         if not self._save():
             return False, "Could not save prompt profiles. Check the log.", False
         if name:
             log.info("Activated prompt profile '%s' for %s", name, prompt_type)
             return True, f"Activated '{name}'.", True
-        log.info("Cleared active prompt profile for %s", prompt_type)
-        return True, "Using the Prompts tab for this type.", True
+        log.info("Activated the deprecated Prompts tab's text for %s", prompt_type)
+        return True, f"Activated '{self.CLASSIC_LABEL}'.", True
 
     def get_section_names(self) -> list[str]:
-        return sorted(self._sections.keys(), key=str.lower)
+        """The player's sections and Mantella's own"""
+        return sorted(set(self._sections) | set(self._built_in_sections.names()), key=str.lower)
 
     def get_section_text(self, name: str) -> Optional[str]:
+        """The player's text, or for one of Mantella's sections they never edited, Mantella's"""
         if not name:
             return None
-        return self._sections.get(name)
+        if name in self._sections:
+            return self._sections[name]
+        return self._built_in_sections.text(name)
+
+    def prompts_without_voice_tags(self) -> list[str]:
+        """The conversation prompts in use (the active profile, Default or the deprecated Prompts tab's text) that never tell the AI about
+        voice tags, by name: with Audio tags or Directions on, NPCs using them get no tags. Empty without the prompt texts"""
+        if self._texts is None:
+            return []
+        names: list[str] = []
+        for prompt_type, name, _allowed in self.prompt_types():
+            if prompt_type not in PromptDefinitions.REPLY_FORMAT_PROMPTS:
+                continue
+            text = self.get_active_text(prompt_type)
+            if text is None:
+                text = self._texts.saved_text(prompt_type)
+            if not PromptDefinitions.has_voice_tag_part(self.expand_sections(text or "")):
+                names.append(name)
+        return names
+
+    def is_built_in_section(self, name: Optional[str]) -> bool:
+        """One of Mantella's own sections, such as reply_format: it can be edited and put back to Mantella's text, not renamed or deleted"""
+        return bool(name) and self._built_in_sections.text(name or "") is not None
 
     def validate_section_name(self, name: str) -> ConfigValueConstraintResult:
         stripped = (name or "").strip()
@@ -387,10 +478,8 @@ class PromptProfileManager:
         """Replace known shared-section tokens once. Section bodies are not expanded again."""
 
         def replace(match: re.Match[str]) -> str:
-            name = match.group("variable")
-            if name in self._sections:
-                return self._sections[name]
-            return match.group(0)
+            text = self.get_section_text(match.group("variable"))
+            return match.group(0) if text is None else text
 
         return _VARIABLE_RE.sub(replace, text or "")
 
@@ -407,12 +496,16 @@ class PromptProfileManager:
         return None
 
     def resolve_prompt(self, prompt_type: str, text: str) -> str:
-        """Expand shared sections for an active overlay. Prompts-tab text and types with no active profile keep their text.
+        """Expand shared sections, in an active profile's text and in the Prompts tab's. Prompt types without profiles (Fallout 4)
+        keep their text.
 
         Then, for a prompt without situation conditions, its model blocks ({if model has ...}) are kept for when the request is made.
         A merged prompt gets them from apply_prompt_conditions, once its situation is known
+
+        Raises:
+            PromptSectionError: the text has a shared section that no longer exists, or a variable this prompt type doesn't allow
         """
-        if self.get_active_name(prompt_type):
+        if self.is_known_type(prompt_type):
             expanded = self.expand_sections(text or "")
             problem = PromptDefinitions.find_condition_problem(prompt_type, expanded)
             if problem:
@@ -438,6 +531,8 @@ class PromptProfileManager:
         if not text_result.is_success:
             return False, text_result.error_message, False
         stripped_name = name.strip()
+        if self.is_built_in_section(stripped_name):
+            return self._save_built_in_section(stripped_name, text or "")
         existed = stripped_name in self._sections
         self._sections[stripped_name] = text or ""
         if not self._save():
@@ -445,6 +540,27 @@ class PromptProfileManager:
         action = "Updated" if existed else "Created"
         log.info("%s shared prompt section '%s'", action, stripped_name)
         return True, f"{action} shared section '{stripped_name}'.", not existed
+
+    def _save_built_in_section(self, name: str, text: str) -> tuple[bool, str, bool]:
+        """One of Mantella's sections is only kept while its text is the player's own: Mantella's text isn't saved, so its updates arrive"""
+        if text == self._built_in_sections.text(name):
+            return self.reset_section(name) + (False,)
+        self._sections[name] = text
+        if not self._save():
+            return False, "Could not save prompt profiles. Check the log.", False
+        log.info("Saved the player's own text for Mantella's shared section '%s'", name)
+        return True, f"Saved your own '{name}'. Mantella's updates to it no longer reach you until you click Default.", False
+
+    def reset_section(self, name: str) -> tuple[bool, str]:
+        """Puts one of Mantella's sections back to Mantella's text, which then follows every update"""
+        if not self.is_built_in_section(name):
+            return False, "Only Mantella's own shared sections, such as reply_format, have a default."
+        if name in self._sections:
+            del self._sections[name]
+            if not self._save():
+                return False, "Could not save prompt profiles. Check the log."
+            log.info("Put Mantella's shared section '%s' back to Mantella's text", name)
+        return True, f"'{name}' uses Mantella's text, and gets every update of it."
 
     def save_section_from_editor(self, selected: Optional[str], name: str, text: str) -> tuple[bool, str, bool]:
         """Update the selected section, or create one when the name is new.
@@ -462,12 +578,14 @@ class PromptProfileManager:
         if selected_name and stripped_name == selected_name:
             ok, msg, _created = self.save_section(stripped_name, text)
             return ok, msg, False
-        if stripped_name in self._sections:
+        if stripped_name in self.get_section_names():
             return False, f"A shared section named '{stripped_name}' already exists.", False
         ok, msg, created = self.save_section(stripped_name, text)
         return ok, msg, created
 
     def rename_section(self, old_name: str, new_name: str) -> tuple[bool, str]:
+        if self.is_built_in_section(old_name):
+            return False, f"'{old_name}' comes with Mantella and can't be renamed. To make your own copy, type a new name and click Save."
         if not old_name or old_name not in self._sections:
             return False, "Select a shared section to rename."
         name_result = self.validate_section_name(new_name)
@@ -476,19 +594,21 @@ class PromptProfileManager:
         stripped_new = new_name.strip()
         if stripped_new == old_name:
             return True, f"Shared section is already named '{old_name}'."
-        if stripped_new in self._sections:
+        if stripped_new in self.get_section_names():
             return False, f"A shared section named '{stripped_new}' already exists."
         self._sections[stripped_new] = self._sections.pop(old_name)
         if not self._save():
             return False, "Could not save prompt profiles. Check the log."
         log.info("Renamed shared prompt section '%s' -> '%s'", old_name, stripped_new)
-        return True, f"Renamed '{old_name}' to '{stripped_new}'. Profiles that still use '{{{old_name}}}' are now invalid."
+        return True, f"Renamed '{old_name}' to '{stripped_new}'. Prompts that still use '{{{old_name}}}' are now invalid."
 
     def delete_section(self, name: str) -> tuple[bool, str]:
+        if self.is_built_in_section(name):
+            return False, f"'{name}' comes with Mantella and can't be deleted. Default puts back Mantella's text."
         if not name or name not in self._sections:
             return False, "Select a shared section to delete."
         del self._sections[name]
         if not self._save():
             return False, "Could not save prompt profiles. Check the log."
         log.info("Deleted shared prompt section '%s'", name)
-        return True, f"Deleted '{name}'. Profiles that still use '{{{name}}}' are now invalid."
+        return True, f"Deleted '{name}'. Prompts that still use '{{{name}}}' are now invalid."

@@ -132,7 +132,7 @@ def default_prompt(prompt_type: str) -> str:
 
 
 def test_the_reply_example_only_shows_tags_the_voices_take():
-    """Every speaking prompt shows an example reply while the voices take tags; Game Master NPC and NPC Initiative always show theirs"""
+    """Every speaking prompt shows one example reply ({reply_format}) while the voices take tags or Turn Thoughts is on, and none otherwise"""
     from src.config.definitions.prompt_definitions import PromptDefinitions
     import re
     for prompt_type in SPEAKING_PROMPTS:
@@ -144,12 +144,13 @@ def test_the_reply_example_only_shows_tags_the_voices_take():
                 return None
             assert len(lines) == 1, (prompt_type, conditions)
             return set(re.findall(r"\[([^\]]+)\]", lines[0]))
-        always = prompt_type in ("skyrim_game_master_npc_prompt", "skyrim_npc_initiative_prompt")
-        assert example(set()) == (set() if always else None), prompt_type
+        assert example(set()) is None, prompt_type
+        assert example({"turn_thoughts"}) == set(), prompt_type
+        assert example({"audio_tags", "turn_thoughts"}) == {"sigh"}, prompt_type
         assert example({"audio_tags"}) == {"sigh"}, prompt_type
         assert example({"audio_tags", "moods"}) == {"sigh", "scared"}, prompt_type
         assert example({"directions"}) == {"low and uneasy"}, prompt_type
-        assert example({"audio_tags", "directions"}) == {"low and uneasy"}, prompt_type # the sounds line has its own example
+        assert example({"audio_tags", "directions"}) == {"sigh", "low and uneasy"}, prompt_type
         assert example({"audio_tags", "moods", "directions", "word_styles"}) == {"sigh", "nervous", "whisper", "/whisper"}, prompt_type
 
 
@@ -157,18 +158,18 @@ def voice_tag_lines(prompt_type: str, conditions: set[str]) -> list[str]:
     """The lines of the voice tags block a prompt sends: from its heading to the last line every service gets"""
     from src.config.definitions.prompt_definitions import PromptDefinitions
     lines = [line.strip() for line in PromptDefinitions.apply_prompt_conditions(prompt_type, default_prompt(prompt_type), conditions).splitlines()]
-    if not any(line.startswith("Voice tags, in square brackets") for line in lines):
+    if "### Voice tags" not in lines:
         return []
-    first = next(i for i, line in enumerate(lines) if line.startswith("Voice tags, in square brackets"))
-    last = next(i for i, line in enumerate(lines) if line.startswith("- One emotion per sentence at most"))
+    first = lines.index("### Voice tags")
+    last = next(i for i, line in enumerate(lines) if "more than two or three cues in a row" in line)
     return lines[first:last + 1]
 
 
 @pytest.mark.parametrize("conditions,starts", [
     (set(), []),
-    ({"audio_tags", "directions"}, ["Voice tags", "- Describe the delivery", "- Put sounds", "- One emotion"]), # Inworld, Qwen
-    ({"audio_tags", "moods"}, ["Voice tags", "- Start a sentence with an emotion", "- Put sounds", "- One emotion"]), # HeyGen, Boson AI
-    ({"audio_tags", "moods", "directions", "word_styles"}, ["Voice tags", "- Start a sentence with an emotion", "- Or describe the delivery",
+    ({"audio_tags", "directions"}, ["### Voice tags", "In square brackets", "- Describe the delivery", "- Put sounds", "- No more than"]), # Inworld, Qwen
+    ({"audio_tags", "moods"}, ["### Voice tags", "In square brackets", "- Start a sentence with an emotion", "- Put sounds", "- One emotion"]), # HeyGen, Boson AI
+    ({"audio_tags", "moods", "directions", "word_styles"}, ["### Voice tags", "In square brackets", "- Start a sentence with an emotion", "- Or describe the delivery",
                                                              "- Put sounds", "- Wrap a few words", "- One emotion"]), # Iodine
 ])
 def test_each_service_sees_only_its_own_voice_tag_lines(conditions, starts):
@@ -338,3 +339,68 @@ def test_the_prompt_unlocks_word_styles_for_an_npc_on_iodine():
     group = [npc("Lydia", "iodine"), npc("Ysolda")]
     assert WORD_STYLES in conditions_for(config, group) and WORD_STYLES not in conditions_for(config, group[1:])
     assert styles_text(config, group) == "[whisper], [soft], [loud], [emphasis], [fast], [slow]"
+
+
+def test_every_speaking_prompt_uses_reply_format_whose_notes_the_ai_never_gets():
+    from src.config.definitions.prompt_definitions import PromptDefinitions
+    section = PromptDefinitions.built_in_sections()["reply_format"]
+    assert "{note: VOICE TAGS." in section and "{note: TURN THOUGHTS." in section and "{note: EXAMPLE." in section
+    for prompt_type in SPEAKING_PROMPTS:
+        text = default_prompt(prompt_type)
+        assert text.count("{reply_format}") == 1 and "### Voice tags" not in text, prompt_type
+        for conditions in (set(), {"turn_thoughts"}, {"audio_tags", "moods", "directions", "word_styles", "turn_thoughts"}):
+            sent = PromptDefinitions.apply_prompt_conditions(prompt_type, text, conditions)
+            assert "{note" not in sent and "{reply_format}" not in sent, (prompt_type, conditions)
+
+
+def test_the_speaking_prompts_have_no_code_indentation():
+    """Their text is written indented in the code: the editor shows it from the left edge, and the AI gets no extra spaces"""
+    for prompt_type in SPEAKING_PROMPTS:
+        assert not any(line.startswith("    ") for line in default_prompt(prompt_type).splitlines()), prompt_type
+
+
+def test_turn_thoughts_are_asked_for_only_while_the_switch_is_on(default_context, default_config):
+    from src.config.definitions.prompt_definitions import PromptDefinitions
+    prompt = PromptDefinitions.get_skyrim_prompt_config_value().default_value
+    default_config.turn_thoughts = True
+    assert "<<thought Full Name>>" in default_context.generate_system_message(prompt, [], prompt_type="skyrim_prompt")
+    default_config.turn_thoughts = False
+    assert "<<thought" not in default_context.generate_system_message(prompt, [], prompt_type="skyrim_prompt")
+
+
+@pytest.mark.parametrize("conditions, with_player, scene", [
+    ({"turn_thoughts"}, True, False),
+    ({"turn_thoughts", "director"}, False, False),
+    ({"turn_thoughts", "radiant"}, False, False),
+    ({"turn_thoughts", "npc_event"}, False, True),
+])
+def test_the_thought_line_fits_who_is_in_the_conversation(conditions, with_player, scene):
+    from src.config.definitions.prompt_definitions import PromptDefinitions
+    text = PromptDefinitions.apply_prompt_conditions("skyrim_game_master_npc_prompt", default_prompt("skyrim_game_master_npc_prompt"), conditions)
+    lines = text.splitlines()
+    thought = next(line for line in lines if line.startswith("<<thought Full Name>>"))
+    action = next(line for line in lines if line.startswith("<<action next turn Full Name>>"))
+    assert ("(including {player_name})" in thought) == with_player
+    assert ("moves the scene forward" in action) == scene
+
+
+def test_a_prompt_that_never_mentions_voice_tags_is_named_once_in_the_log(default_context, monkeypatch, caplog):
+    from src.config.definitions.prompt_definitions import PromptDefinitions
+    from src.conversation import context as context_module
+    monkeypatch.setattr(context_module, "_voice_tag_warnings", set())
+    monkeypatch.setattr(context_module.voice_tags, "conditions_for", lambda config, speakers: {"audio_tags"})
+    with caplog.at_level("WARNING"):
+        default_context.generate_system_message(PromptDefinitions.get_skyrim_prompt_config_value().default_value, [], prompt_type="skyrim_prompt")
+        assert "doesn't tell the AI about voice tags" not in caplog.text # {reply_format} does
+        for _ in range(2):
+            default_context.generate_system_message("You are {name}.", [], prompt_type="skyrim_prompt")
+    assert caplog.text.count("your Skyrim Prompt doesn't tell the AI about voice tags") == 1
+
+
+def test_no_warning_while_no_voice_takes_tags(default_context, monkeypatch, caplog):
+    from src.conversation import context as context_module
+    monkeypatch.setattr(context_module, "_voice_tag_warnings", set())
+    monkeypatch.setattr(context_module.voice_tags, "conditions_for", lambda config, speakers: set())
+    with caplog.at_level("WARNING"):
+        default_context.generate_system_message("You are {name}.", [], prompt_type="skyrim_prompt")
+    assert "voice tags" not in caplog.text

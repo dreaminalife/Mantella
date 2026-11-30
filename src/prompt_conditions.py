@@ -6,6 +6,8 @@ A condition is a name, optionally combined with not, and, or ('not' binds tighte
 The text is handled line by line: a tag alone on its line removes that whole line, and so do the lines of a branch that is left out,
 so the text that is sent has no gaps where tags or other branches were. Tags inside a line keep the text around them.
 
+Notes ({note: what this part does}) explain a part of the prompt to the player reading it. They are removed with the tags, the same way.
+
 Model conditions ({if model has claude}, {if model is google/gemini-3.1-flash-lite}) work in every prompt sent to an AI model.
 The prompt is built before it is known which model gets it (a rotation, a character's own model or the Fallback model can pick it
 when the request is made), so building it applies every other condition and keeps the blocks that depend on the model, in a form
@@ -36,6 +38,9 @@ RESERVED_SECTION_NAMES = {"if", "else", "elif", "elseif", "end", "endif", "fi"}
 MODEL_WORD = "model"
 MODEL_TESTS = ("has", "is")
 _MODEL_EXAMPLE = "{if model has claude}"
+# A note for the player reading the prompt: {note: what this part does}. It is never sent. One line, no curly brackets inside.
+# It takes the spaces before it, so a note at the end of a line leaves no trailing space
+NOTE_RE = re.compile(r"[ \t]*\{[ \t]*note[ \t]*:[^{}\n]*\}", re.IGNORECASE)
 
 
 def near_miss_problem(text: str) -> str | None:
@@ -103,9 +108,26 @@ def has_condition_tags(text: str) -> bool:
     return TAG_RE.search(text or "") is not None
 
 
+def has_notes(text: str) -> bool:
+    return NOTE_RE.search(text or "") is not None
+
+
+def strip_notes(text: str) -> str:
+    """The text without its notes. A line that held only notes is removed, line break included, so no gap is left"""
+    if not has_notes(text):
+        return text or ""
+    kept_lines: list[str] = []
+    for line in text.split("\n"):
+        without = NOTE_RE.sub("", line)
+        if without != line and not without.strip():
+            continue
+        kept_lines.append(without)
+    return "\n".join(kept_lines)
+
+
 def strip_condition_tags(text: str) -> str:
-    """The text with the tags removed and every branch kept. For checking the variables of all branches"""
-    return TAG_RE.sub("", text or "")
+    """The text with the notes and tags removed and every branch kept. For checking the variables of all branches"""
+    return TAG_RE.sub("", strip_notes(text or ""))
 
 
 def _tag_from_match(match: re.Match[str]) -> _Tag:
@@ -284,7 +306,7 @@ def _apply(text: str, active: set[str], allowed: set[str], explanations: dict[st
 
 
 def apply_conditions(text: str, active: set[str], allowed: set[str], explanations: dict[str, str] | None = None, model: str | None = None) -> str:
-    """Keeps the branches whose condition is true and removes the tags
+    """Keeps the branches whose condition is true and removes the tags and the notes ({note: ...})
 
     Args:
         active (set[str]): the conditions that are true now
@@ -296,7 +318,7 @@ def apply_conditions(text: str, active: set[str], allowed: set[str], explanation
     Raises:
         PromptConditionError: the blocks are broken, or use a condition this prompt doesn't know
     """
-    text = text or ""
+    text = strip_notes(text or "")
     near_miss = near_miss_problem(text)
     if near_miss:
         raise PromptConditionError(near_miss)

@@ -1,6 +1,6 @@
 from src.config.definitions.conversation_definitions import CONVERSATION_PAGE
 
-PROMPT_PROFILES_TAB = "Prompt Profiles"
+PROMPTS_TAB = "Prompts" # The prompt profiles, with the deprecated layout behind a switch
 LIVE_CONVERSATION_TAB = CONVERSATION_PAGE # The live conversation editor, with the Conversation settings below it
 BIO_EDITOR_TAB = "Bio Editor"
 TAG_EDITOR_TAB = "Tag Editor"
@@ -315,7 +315,7 @@ def default_tab_names(base_groups) -> list[str]:
         if group.is_hidden or getattr(group, "page", None):
             continue # Shown on another page, not a tab of its own
         names.append(group.name)
-        if group.name == PROMPT_PROFILES_TAB:
+        if group.name == PROMPTS_TAB:
             names.append(LIVE_CONVERSATION_TAB)
     names.append(BIO_EDITOR_TAB)
     names.append(TAG_EDITOR_TAB)

@@ -1,10 +1,11 @@
 """Lists of words to say differently, for the new voice services.
 
-The lists live in the pronunciation folder next to config.ini:
-- mantella_words.csv ships with Mantella and is replaced on every start, so updates bring the newest version
-- my_words.csv is the player's own list; it is created empty and never overwritten
-- any other .csv put there (someone's list for a mod's names) is read too
-Load order: mantella_words.csv, the others alphabetically, my_words.csv last. For the same word, service and language a later entry wins.
+The lists are read where they are and never copied, the same way as the character files and their override folders:
+1. mantella_words.csv, Mantella's list, read from its install folder (data/pronunciation next to Mantella.exe); updates replace it
+2. other mods' lists: every other .csv in MantellaSoftware/data/pronunciation in the game's Data folder
+3. the player's lists: every .csv in the pronunciation folder next to config.ini; my_words.csv is created empty there and read last
+Each folder is read alphabetically. For the same word, service and language a later entry wins.
+Mantella never writes to a list except my_words.csv, and only when the player adds a word.
 Only what is spoken changes: never the subtitles, the transcript or what NPCs remember.
 """
 from __future__ import annotations
@@ -14,7 +15,6 @@ import io
 import locale
 import os
 import re
-import shutil
 import threading
 from dataclasses import dataclass
 from typing import Callable
@@ -52,15 +52,9 @@ def shipped_list_path() -> str:
     return os.path.join(utils.resolve_path(), "data", "pronunciation", MANTELLA_LIST)
 
 
-def ensure_files(folder: str, shipped_list: str | None = None) -> None:
-    """Copies Mantella's list in (replacing the old one) and makes the player's own list if it is missing"""
+def ensure_files(folder: str) -> None:
+    """Makes the player's own list if it is missing"""
     os.makedirs(folder, exist_ok=True)
-    shipped_list = shipped_list or shipped_list_path()
-    if os.path.exists(shipped_list):
-        try:
-            shutil.copyfile(shipped_list, os.path.join(folder, MANTELLA_LIST))
-        except OSError as e:
-            log.warning(f"Could not copy Mantella's word list into {folder}: {e}")
     own_list = os.path.join(folder, MY_LIST)
     if not os.path.exists(own_list):
         with open(own_list, "w", encoding="utf-8", newline="") as f:
@@ -90,21 +84,26 @@ def _read_rows(path: str) -> tuple[list[dict[str, str]], bool]:
     return list(csv.DictReader(io.StringIO(text, newline=""))), is_utf8
 
 
-def _file_order(file_names: list[str]) -> list[str]:
-    others = sorted((n for n in file_names if n.lower() not in (MANTELLA_LIST, MY_LIST)), key=str.lower)
-    first = [n for n in file_names if n.lower() == MANTELLA_LIST]
-    last = [n for n in file_names if n.lower() == MY_LIST]
-    return first + others + last
+def _csv_files(folder: str, leave_out: tuple[str, ...] = ()) -> list[str]:
+    """The .csv files in a folder alphabetically, my_words.csv last"""
+    try:
+        names = [n for n in os.listdir(folder) if n.lower().endswith(".csv") and n.lower() not in leave_out]
+    except OSError:
+        return []
+    names.sort(key=lambda n: (n.lower() == MY_LIST, n.lower()))
+    return [os.path.join(folder, n) for n in names]
 
 
 class WordLists:
-    def __init__(self, folder: str, shipped_list: str | None = None) -> None:
+    def __init__(self, folder: str, mod_folder: str = "", shipped_list: str | None = None) -> None:
         self.__folder = folder
+        self.__mod_folder = mod_folder
+        self.__shipped_list = shipped_list or shipped_list_path()
         self.__lock = threading.Lock()
         self.__state: tuple = ()
         self.__entries: list[WordEntry] = []
         self.__warned: set[tuple[str, int]] = set()
-        ensure_files(folder, shipped_list)
+        ensure_files(folder)
 
     @property
     def folder(self) -> str:
@@ -119,39 +118,43 @@ class WordLists:
                 self.__state = state
             return list(self.__entries)
 
+    def __list_paths(self) -> list[str]:
+        """Mantella's list, then other mods' lists, then the player's lists"""
+        paths = [self.__shipped_list]
+        if self.__mod_folder: # Mantella's list is in this folder too in a normal install: it is read once, first
+            paths += _csv_files(self.__mod_folder, leave_out=(MANTELLA_LIST,))
+        paths += _csv_files(self.__folder)
+        return paths
+
     def __current_state(self) -> tuple:
-        try:
-            names = [n for n in os.listdir(self.__folder) if n.lower().endswith(".csv")]
-        except OSError:
-            return ()
         state = []
-        for name in _file_order(names):
+        for path in self.__list_paths():
             try:
-                state.append((name, os.path.getmtime(os.path.join(self.__folder, name))))
+                state.append((path, os.path.getmtime(path)))
             except OSError:
                 pass
         return tuple(state)
 
     def __load(self, state: tuple) -> list[WordEntry]:
         entries: list[WordEntry] = []
-        for name, _ in state:
-            path = os.path.join(self.__folder, name)
+        for path, _ in state:
+            name = os.path.basename(path)
             try:
                 rows, is_utf8 = _read_rows(path)
             except (OSError, csv.Error) as e:
                 log.warning(f"Could not read the word list {path}: {e}")
                 continue
-            if not is_utf8 and (name, 0) not in self.__warned:
-                self.__warned.add((name, 0))
-                log.warning(f"Word list {name} is not saved as UTF-8, so letters with accents may come out wrong. In Notepad or Excel, use Save As and pick UTF-8.")
+            if not is_utf8 and (path, 0) not in self.__warned:
+                self.__warned.add((path, 0))
+                log.warning(f"Word list {path} is not saved as UTF-8, so letters with accents may come out wrong. In Notepad or Excel, use Save As and pick UTF-8.")
             for row_number, row in enumerate(rows, start=2):
                 row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items() if k is not None}
                 word, say_as = row.get("word", ""), row.get("say_as", "")
                 kind = (row.get("kind", "") or SPELLING).lower()
                 if not word or not say_as or kind not in (SPELLING, IPA):
-                    if (name, row_number) not in self.__warned:
-                        self.__warned.add((name, row_number))
-                        log.warning(f"Word list {name}, row {row_number}: skipped, it needs a word, what to say instead, and a kind of 'spelling' or 'ipa'.")
+                    if (path, row_number) not in self.__warned:
+                        self.__warned.add((path, row_number))
+                        log.warning(f"Word list {path}, row {row_number}: skipped, it needs a word, what to say instead, and a kind of 'spelling' or 'ipa'.")
                     continue
                 entries.append(WordEntry(word, say_as, kind, row.get("service", ""), row.get("language", "").lower(), name, len(entries)))
         return entries
@@ -221,8 +224,9 @@ _shared: dict[str, WordLists] = {}
 _shared_lock = threading.Lock()
 
 
-def shared_word_lists(folder: str) -> WordLists:
+def shared_word_lists(folder: str, mod_folder: str) -> WordLists:
     with _shared_lock:
-        if folder not in _shared:
-            _shared[folder] = WordLists(folder)
-        return _shared[folder]
+        key = (folder, mod_folder)
+        if key not in _shared:
+            _shared[key] = WordLists(folder, mod_folder)
+        return _shared[key]

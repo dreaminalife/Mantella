@@ -1,7 +1,7 @@
 import pytest
 
 from src.prompt_conditions import (apply_conditions, apply_model_conditions, apply_model_conditions_to_request, find_condition_error,
-                                   has_condition_tags, hold_model_blocks, strip_condition_tags)
+                                   has_condition_tags, hold_model_blocks, strip_condition_tags, strip_notes)
 from src.prompt_errors import PromptConditionError, PromptSectionError
 
 SITUATIONS = {"director", "shout", "say_to_room", "npc_event"}
@@ -241,3 +241,24 @@ def test_a_request_is_copied_where_a_model_block_was_applied_and_left_alone_else
     assert sent[2] is messages[2]
     untouched = [{"role": "user", "content": "Hi"}]
     assert apply_model_conditions_to_request(untouched, "claude") is untouched
+
+
+def test_a_note_alone_on_its_line_removes_the_whole_line():
+    assert apply("First\n{note: explains the next line}\nSecond") == "First\nSecond"
+    assert apply("First\n    {note: indented} {note: and another}\nSecond") == "First\nSecond"
+
+
+def test_a_note_inside_a_line_keeps_the_text_around_it():
+    assert apply("Say hello. {note: a greeting}") == "Say hello."
+
+
+def test_notes_go_in_any_branch_and_are_never_sent():
+    text = "{if shout}\n{note: only for Shout}\nPeople can hear you.\n{else}\n{Note: everything else}\nA group.\n{end if}"
+    assert apply(text, "shout") == "People can hear you."
+    assert apply(text) == "A group."
+
+
+def test_notes_are_not_read_as_variables_or_tags():
+    assert strip_notes("{note: see {name}}") == "{note: see {name}}" # A brace inside: not a note, so the variable check names it
+    assert strip_condition_tags("A {note: say end if here}{name}") == "A{name}"
+    assert find_condition_error("{note: else}\nText", SITUATIONS) is None

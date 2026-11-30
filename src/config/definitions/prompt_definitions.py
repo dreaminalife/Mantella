@@ -1,9 +1,67 @@
 
+import re
 from regex import Regex
 from src.config.types.config_value import ConfigValue
 from src.config.types.config_value_string import ConfigValueString
 from src.config.config_value_constraint import ConfigValueConstraint, ConfigValueConstraintResult
-from src.prompt_conditions import apply_conditions, find_condition_error, has_condition_tags, hold_model_blocks, strip_condition_tags
+from abc import ABC, abstractmethod
+from src.prompt_conditions import apply_conditions, find_condition_error, has_condition_tags, has_notes, hold_model_blocks, strip_condition_tags
+
+
+class ISharedSections(ABC):
+    """The shared sections of the prompt profiles: blocks of prompt text written once and put into prompts as {section_name}"""
+
+    @abstractmethod
+    def expand_sections(self, text: str) -> str:
+        """*text* with each shared section's name replaced by its text"""
+
+
+class IBuiltInSections(ISharedSections):
+    """The shared sections that come with Mantella, such as {reply_format}"""
+
+    @abstractmethod
+    def names(self) -> list[str]:
+        """Their names"""
+
+    @abstractmethod
+    def text(self, name: str) -> str | None:
+        """Mantella's text of one of them. None for a name that isn't one"""
+
+
+class BuiltInSections(IBuiltInSections):
+    """Their text lives in the code (PromptDefinitions.built_in_sections), not in the player's files, so every improvement of it reaches each
+    player who never edited it. The prompt profiles keep a player's edited version, which then wins (src/prompt_profile_manager.py)"""
+    _SECTION_RE = re.compile(r"\{(?P<name>[^{}]+)\}")
+
+    def names(self) -> list[str]:
+        return list(PromptDefinitions.built_in_sections())
+
+    def text(self, name: str) -> str | None:
+        return PromptDefinitions.built_in_sections().get(name)
+
+    def expand_sections(self, text: str) -> str:
+        sections = PromptDefinitions.built_in_sections()
+        return self._SECTION_RE.sub(lambda match: sections.get(match.group("name"), match.group(0)), text or "")
+
+
+# The kinds of voice a speaking prompt's preview can show: (in plain words, the voice tag conditions that are true then)
+_VOICE_KINDS: list[tuple[str, frozenset[str]]] = [
+    ("Voice takes no sounds or directions", frozenset()),
+    ("Voice makes sounds (Audio tags on)", frozenset({"audio_tags"})),
+    ("Voice takes directions (Directions on)", frozenset({"directions"})),
+    ("Voice makes sounds and takes directions", frozenset({"audio_tags", "directions"})),
+    ("Voice makes sounds and changes moods (HeyGen, Boson AI)", frozenset({"audio_tags", "moods"})),
+    ("Voice takes moods, directions, sounds and word styles (Iodine)", frozenset({"audio_tags", "moods", "directions", "word_styles"})),
+]
+
+
+def _speaking_situations(always: frozenset[str] = frozenset(), prefix: str = "") -> list[tuple[str, frozenset[str]]]:
+    """A speaking prompt's preview situations: each kind of voice with Turn Thoughts on, then Turn Thoughts off.
+    *always*: what is always true in this prompt (director in the Multi-NPC Director Prompt). *prefix*: put before each label"""
+    def labelled(label: str) -> str:
+        return prefix + label[0].lower() + label[1:] if prefix else label
+    situations = [(labelled(label), conditions | always | {"turn_thoughts"}) for label, conditions in _VOICE_KINDS]
+    return situations + [(prefix + "Turn Thoughts off", frozenset(always))]
 
 
 class PromptDefinitions:
@@ -72,13 +130,13 @@ class PromptDefinitions:
     # Conditional blocks ({if shout} ... {else} ... {end if}, see src/prompt_conditions.py): the merged prompts, and the conditions each one knows.
     # A prompt type that is not listed accepts no tags
     PROMPT_CONDITIONS: dict[str, tuple[str, ...]] = {
-        "skyrim_prompt": ("audio_tags", "moods", "directions", "word_styles"),
-        "skyrim_multi_npc_prompt": ("audio_tags", "moods", "directions", "word_styles"),
-        "skyrim_multi_npc_director_prompt": ("audio_tags", "moods", "directions", "word_styles"),
-        "skyrim_npc_initiative_prompt": ("audio_tags", "moods", "directions", "word_styles"),
-        "skyrim_radiant_prompt": ("audio_tags", "moods", "directions", "word_styles"),
+        "skyrim_prompt": ("audio_tags", "moods", "directions", "word_styles", "turn_thoughts", "director", "npc_event", "radiant"),
+        "skyrim_multi_npc_prompt": ("audio_tags", "moods", "directions", "word_styles", "turn_thoughts", "director", "npc_event", "radiant"),
+        "skyrim_multi_npc_director_prompt": ("audio_tags", "moods", "directions", "word_styles", "turn_thoughts", "director", "npc_event", "radiant"),
+        "skyrim_npc_initiative_prompt": ("audio_tags", "moods", "directions", "word_styles", "turn_thoughts", "director", "npc_event", "radiant"),
+        "skyrim_radiant_prompt": ("audio_tags", "moods", "directions", "word_styles", "turn_thoughts", "director", "npc_event", "radiant"),
         "skyrim_game_master_prompt": ("director", "shout", "say_to_room", "npc_event"),
-        "skyrim_game_master_npc_prompt": ("director", "shout", "npc_event", "audio_tags", "moods", "directions", "word_styles"),
+        "skyrim_game_master_npc_prompt": ("director", "shout", "npc_event", "audio_tags", "moods", "directions", "word_styles", "turn_thoughts", "radiant"),
         "skyrim_conversation_event_generator_prompt": ("talk_event", "nearby_event", "random_event", "director"),
         "skyrim_game_master_decision_instructions": ("after_event",),
         "skyrim_game_master_decision_player_criteria": ("after_event",),
@@ -86,81 +144,112 @@ class PromptDefinitions:
         "skyrim_shout_decision_nobody_criteria": ("director",),
         "memory_prompt": ("director",),
     }
+    # The conditions a prompt knows only because {reply_format} uses them, and that are never true in it: always false, so the
+    # thought line has the right wording. Left out of the prompt's preview situations and of its list of conditions in the editor
+    NEVER_TRUE: dict[str, frozenset[str]] = {
+        "skyrim_prompt": frozenset({"director", "npc_event", "radiant"}),
+        "skyrim_multi_npc_prompt": frozenset({"director", "npc_event", "radiant"}),
+        "skyrim_multi_npc_director_prompt": frozenset({"npc_event", "radiant"}), # director: always true
+        "skyrim_npc_initiative_prompt": frozenset({"director", "npc_event", "radiant"}),
+        "skyrim_radiant_prompt": frozenset({"director", "npc_event"}), # radiant: always true
+        "skyrim_game_master_npc_prompt": frozenset({"radiant"}),
+    }
     # Why a condition other prompts know can never be true in this one
     CONDITION_EXPLANATIONS: dict[str, dict[str, str]] = {
         "skyrim_game_master_npc_prompt": {
             "say_to_room": "'say_to_room' is never true in this prompt: whoever answers has joined the conversation, so it is 'shout' by the time they speak.",
         },
     }
-    # The part of the speaking prompts that tells the AI it may write sounds, moods, directions and word styles in square brackets
-    # (src/tts/voice_tags.py). Each line is only sent while an NPC in the conversation speaks with a voice service that takes it, with its Audio
-    # tags or Directions on. Square brackets, because curly ones are how prompts write their variables: Iodine gets curly ones (src/tts/iodine.py).
-    # The wording follows Iodine's own advice for prompts. A mood or direction lasts one sentence: every voice service gets each sentence on its own.
-    # It never names a language: the conversation's language is the player's ({language})
-    VOICE_TAG_LINES: tuple[str, ...] = (
-        "{if audio_tags or directions}",
-        "Voice tags, in square brackets, only in spoken lines, never in narration or thoughts:",
-        "{end if}",
-        "{if moods}",
-        "- Start a sentence with an emotion when it changes: {voice_moods}. It lasts until the end of that sentence.",
-        "{end if}",
-        "{if directions}",
-        "- {if moods}Or describe{else}Describe{end if} the delivery in a few words, like a note to an actor: {if word_styles}[quietly, trying not to laugh]"
-        "{else}[say angrily], [voice cracking with grief], with no punctuation inside{end if}. Vary them.",
-        "{end if}",
-        "{if audio_tags}",
-        "- Put sounds exactly where they happen: Ha! [laugh] You thought I'd fall for that? These voices know: {voice_sounds}"
-        "{if word_styles and directions}, or a short sound of your own such as [small laugh]{end if}",
-        "{end if}",
-        "{if word_styles}",
-        "- Wrap a few words in a style and close it: [whisper]just between us[/whisper], [emphasis]never[/emphasis]. Styles: {voice_styles}",
-        "{end if}",
-        "{if audio_tags or directions}",
-        "- One emotion per sentence at most, and no more than two or three cues in a row. Most sentences need none.",
-        "{end if}",
-    )
-    # The example reply, with the tags the NPCs' voices take: (the condition, the reply), the first that holds is shown
-    VOICE_TAG_EXAMPLES: tuple[tuple[str, str], ...] = (
-        ("word_styles", "[sigh] The buyer's late. [nervous] Keep your voice down. [whisper]The guards are close.[/whisper] Now smile, like we're two old friends out for a walk."),
-        ("moods", "[sigh] The buyer's late. [scared] Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk."),
-        ("directions", "The buyer's late. [low and uneasy] Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk."),
-        ("audio_tags", "[sigh] The buyer's late. Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk."),
-    )
-    VOICE_TAG_PLAIN_EXAMPLE = "The buyer's late. Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk."
+    # The built-in shared section {reply_format}: how an NPC writes each reply, in every speaking prompt.
+    # - Voice tags: the AI may write sounds, moods, directions and word styles in square brackets (src/tts/voice_tags.py). Each line is only sent
+    #   while an NPC in the conversation speaks with a voice service that takes it, with its Audio tags or Directions on. Square brackets, because
+    #   curly ones are how prompts write their variables: Iodine gets curly ones (src/tts/iodine.py). The wording follows Iodine's own advice for
+    #   prompts. A mood or direction lasts one sentence: every voice service gets each sentence on its own. It never names a language.
+    # - Turn thoughts: an unspoken <<thought>> after each reply (src/llm/output/thought_parser.py), while the Turn Thoughts switch is on.
+    # - One response format example, its spoken line with the tags the voices take.
+    # To improve it, change the text below: every player who never edited reply_format gets the new text (BuiltInSections)
+    REPLY_FORMAT_SECTION = "reply_format"
+    # The conversation prompts NPCs reply with, which use {reply_format}
+    REPLY_FORMAT_PROMPTS: tuple[str, ...] = ("skyrim_prompt", "skyrim_multi_npc_prompt", "skyrim_multi_npc_director_prompt", "skyrim_npc_initiative_prompt",
+                                             "skyrim_radiant_prompt", "skyrim_game_master_npc_prompt")
+    REPLY_FORMAT_SECTION_TEXT = """{note: REPLY FORMAT. Mantella's own shared section: how NPCs write each reply. Every conversation prompt uses it. Mantella's updates to it reach you until you change it, and Default puts Mantella's text back.}
+{note: VOICE TAGS. The AI only gets the lines that fit the voices in the conversation, and none if they take no tags. audio_tags = sounds like [laugh]. moods = emotions like [scared]. directions = how to say a line, like [say angrily]. word_styles = whispered or stressed words. Switch them on per voice service on the Text-to-Speech page, with Audio tags and Directions.}
+{if audio_tags or directions}
+
+### Voice tags
+In square brackets, only in spoken lines, never in narration or thoughts.
+{end if}
+{if moods}
+- Start a sentence with an emotion when it changes: {voice_moods}. It lasts until the end of that sentence.
+{end if}
+{if directions}
+- {if moods}Or describe{else}Describe{end if} the delivery in a few words, like a note to an actor: {if word_styles}[quietly, trying not to laugh]{else}[say angrily], [voice cracking with grief], with no punctuation inside{end if}. Vary them.
+{end if}
+{if audio_tags}
+- Put sounds exactly where they happen: Ha! [laugh] You thought I'd fall for that? These voices know: {voice_sounds}{if word_styles and directions}, or a short sound of your own such as [small laugh]{end if}
+{end if}
+{if word_styles}
+- Wrap a few words in a style and close it: [whisper]just between us[/whisper], [emphasis]never[/emphasis]. Styles: {voice_styles}
+{end if}
+{if audio_tags or directions}
+- {if moods}One emotion per sentence at most, and no{else}No{end if} more than two or three cues in a row. Most sentences need none.
+{end if}
+{note: TURN THOUGHTS. After each reply, every NPC who spoke writes a short unspoken thought and what they will do next. Nobody hears it, and the NPC reads it again on the next turn. turn_thoughts = the Turn Thoughts switch is on (Large Language Model tab, Thoughts and Reflections).}
+{if turn_thoughts}
+
+### Turn thoughts
+End the response with one private thought per NPC who spoke, after all spoken lines and actions, never before or between them:
+<<thought Full Name>> A few short sentences in the first person: how they feel about what just happened and about the people involved{if not director and not radiant and not npc_event} (including {player_name}){end if}.
+<<action next turn Full Name>> One impactful thing they will do next turn that moves the {if npc_event}scene{else}conversation{end if} forward: an action that changes the situation, or a new topic they will bring up. Not a small gesture like leaning on a wall or crossing their arms. State exactly what they will do, say or ask, with no "if..., then..." or "only if...".
+{end if}
+{note: EXAMPLE. One reply written the way the AI should write it. Its spoken line only has the tags the voices take. Not sent when the voices take no tags and Turn Thoughts is off.}
+{if turn_thoughts or audio_tags or directions}
+
+### Example
+{if word_styles}
+Ysolda: [sigh] The buyer's late. [nervous] Keep your voice down. [whisper]The guards are close.[/whisper] Now smile, like we're two old friends out for a walk.
+{else if moods}
+Ysolda: [sigh] The buyer's late. [scared] Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk.
+{else if audio_tags and directions}
+Ysolda: [sigh] The buyer's late. [low and uneasy] Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk.
+{else if directions}
+Ysolda: The buyer's late. [low and uneasy] Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk.
+{else if audio_tags}
+Ysolda: [sigh] The buyer's late. Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk.
+{else}
+Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk.
+{end if}
+{if turn_thoughts}
+<<thought Ysolda>> My heart is hammering against my ribs standing out here in the open. If the guards catch wind of this shipment, my trading license is forfeit.
+<<action next turn Ysolda>> I need to make the handoff quickly and get back behind the city gates.
+{end if}
+
+{end if}"""
+    # A prompt tells the AI about voice tags when it has a block for them (one of their conditions, in a tag alone on its line) or one of
+    # their variables: through {reply_format}, or a part of its own. A condition inside a sentence only mentions them, such as the
+    # Multi-NPC Director Prompt's "(the voice tags below are allowed)"
+    _VOICE_TAG_PART_RE = re.compile(r"^[ \t]*\{(?:if|else[ \t]+if)\b[^{}\n]*\b(?:audio_tags|moods|directions|word_styles)\b[^{}\n]*\}[ \t]*$"
+                                    r"|\{voice_(?:sounds|moods|styles)\}", re.MULTILINE)
 
     @staticmethod
-    def voice_tag_rules(indent: str = "") -> str:
-        """The voice tags block, each line starting with *indent* to match the prompt it sits in"""
-        return "".join(f"{indent}{line}\n" for line in PromptDefinitions.VOICE_TAG_LINES)
+    def built_in_sections() -> dict[str, str]:
+        """The shared sections that come with Mantella, by name"""
+        return {PromptDefinitions.REPLY_FORMAT_SECTION: PromptDefinitions.REPLY_FORMAT_SECTION_TEXT}
 
     @staticmethod
-    def voice_tag_example(indent: str = "", speaker: str = "", heading: str = "For example:", plain: bool = False) -> str:
-        """The example reply for the tags the voices take. *speaker*: written before it ("Ysolda: "). *heading*: shown above it while
-        the voices take tags. *plain*: one without tags otherwise, for a prompt that always shows its example"""
-        lines: list[str] = ["{if audio_tags or directions}", heading, "{end if}"] if heading else []
-        for i, (condition, reply) in enumerate(PromptDefinitions.VOICE_TAG_EXAMPLES):
-            lines += [f"{{{'if' if i == 0 else 'else if'} {condition}}}", speaker + reply]
-        if plain:
-            lines += ["{else}", speaker + PromptDefinitions.VOICE_TAG_PLAIN_EXAMPLE]
-        lines.append("{end if}")
-        return "".join(f"{indent}{line}\n" for line in lines)
+    def has_voice_tag_part(text: str) -> bool:
+        """Whether the prompt tells the AI about voice tags. Looked at once its shared sections are expanded"""
+        return PromptDefinitions._VOICE_TAG_PART_RE.search(text or "") is not None
 
-    # The situations every speaking prompt's preview can show for its voice tags parts
-    VOICE_TAG_SITUATIONS: list[tuple[str, frozenset[str]]] = [
-        ("Voice takes no sounds or directions", frozenset()),
-        ("Voice makes sounds (Audio tags on)", frozenset({"audio_tags"})),
-        ("Voice takes directions (Directions on)", frozenset({"directions"})),
-        ("Voice makes sounds and takes directions", frozenset({"audio_tags", "directions"})),
-        ("Voice makes sounds and changes moods (HeyGen, Boson AI)", frozenset({"audio_tags", "moods"})),
-        ("Voice takes moods, directions, sounds and word styles (Iodine)", frozenset({"audio_tags", "moods", "directions", "word_styles"})),
-    ]
+    # The situations every speaking prompt's preview can show for its reply format: each kind of voice, and Turn Thoughts off
+    VOICE_TAG_SITUATIONS: list[tuple[str, frozenset[str]]] = _speaking_situations()
     # What the prompt editor's preview can show each merged prompt as: (the situation in plain words, the conditions that are true then)
     PREVIEW_SITUATIONS: dict[str, list[tuple[str, frozenset[str]]]] = {
         "skyrim_prompt": VOICE_TAG_SITUATIONS,
         "skyrim_multi_npc_prompt": VOICE_TAG_SITUATIONS,
-        "skyrim_multi_npc_director_prompt": VOICE_TAG_SITUATIONS,
+        "skyrim_multi_npc_director_prompt": _speaking_situations(frozenset({"director"})), # Only sent in Director Mode
         "skyrim_npc_initiative_prompt": VOICE_TAG_SITUATIONS,
-        "skyrim_radiant_prompt": VOICE_TAG_SITUATIONS,
+        "skyrim_radiant_prompt": _speaking_situations(frozenset({"radiant"})),
         "skyrim_game_master_prompt": [
             ("Group conversation", frozenset()),
             ("Group conversation, Director Mode", frozenset({"director"})),
@@ -171,17 +260,12 @@ class PromptDefinitions:
             ("Watching an NPC Event", frozenset({"npc_event"})),
         ],
         "skyrim_game_master_npc_prompt": [
-            ("Group conversation", frozenset()),
-            ("Group conversation, Director Mode", frozenset({"director"})),
-            ("Shout", frozenset({"shout"})),
-            ("Shout, Director Mode", frozenset({"shout", "director"})),
-            ("Watching an NPC Event", frozenset({"npc_event"})),
-            ("Group conversation, voice makes sounds (Audio tags on)", frozenset({"audio_tags"})),
-            ("Group conversation, voice takes directions (Directions on)", frozenset({"directions"})),
-            ("Group conversation, voice makes sounds and takes directions", frozenset({"audio_tags", "directions"})),
-            ("Group conversation, voice makes sounds and changes moods (HeyGen, Boson AI)", frozenset({"audio_tags", "moods"})),
-            ("Group conversation, voice takes moods, directions, sounds and word styles (Iodine)", frozenset({"audio_tags", "moods", "directions", "word_styles"})),
-        ],
+            ("Group conversation", frozenset({"turn_thoughts"})),
+            ("Group conversation, Director Mode", frozenset({"director", "turn_thoughts"})),
+            ("Shout", frozenset({"shout", "turn_thoughts"})),
+            ("Shout, Director Mode", frozenset({"shout", "director", "turn_thoughts"})),
+            ("Watching an NPC Event", frozenset({"npc_event", "turn_thoughts"})),
+        ] + _speaking_situations(prefix="Group conversation, ")[1:],
         "skyrim_shout_decision_nobody_criteria": [
             ("Saying something to the room", frozenset()),
             ("Saying something to the room, Director Mode", frozenset({"director"})),
@@ -212,6 +296,31 @@ class PromptDefinitions:
             ("Watching an NPC Event", frozenset({"npc_event"})),
         ],
     }
+    # The conditions the settings decide (Director Mode, the TTS Service's Audio tags and Directions), not what happens in the game
+    SETTINGS_CONDITIONS: frozenset[str] = frozenset({"director", "audio_tags", "moods", "directions", "word_styles", "turn_thoughts"})
+
+    @staticmethod
+    def previews_current_settings(prompt_type: str) -> bool:
+        """The preview can show this merged prompt with the settings as they are: the settings change it, and one of its situations
+        is decided by the settings alone (no shout or event)"""
+        conditions = set(PromptDefinitions.PROMPT_CONDITIONS.get(prompt_type, ())) & PromptDefinitions.SETTINGS_CONDITIONS
+        situations = PromptDefinitions.PREVIEW_SITUATIONS.get(prompt_type, [])
+        always = PromptDefinitions.always_true(prompt_type)
+        return bool(conditions) and any(active - always <= PromptDefinitions.SETTINGS_CONDITIONS for _label, active in situations)
+
+    @staticmethod
+    def always_true(prompt_type: str) -> frozenset[str]:
+        """What is true in every situation of this prompt, e.g. director in the Multi-NPC Director Prompt, radiant in the Radiant Prompt"""
+        situations = [active for _label, active in PromptDefinitions.PREVIEW_SITUATIONS.get(prompt_type, [])]
+        return frozenset.intersection(*situations) if situations else frozenset()
+
+    @staticmethod
+    def current_settings_conditions(prompt_type: str, current: frozenset[str]) -> frozenset[str]:
+        """The conditions true in this prompt with the settings as they are (*current*): only those it knows, never those that can't be
+        true in it (NEVER_TRUE), and always those true in every situation of it"""
+        known = frozenset(PromptDefinitions.PROMPT_CONDITIONS.get(prompt_type, ()))
+        never = PromptDefinitions.NEVER_TRUE.get(prompt_type, frozenset())
+        return ((frozenset(current) & known) - never) | PromptDefinitions.always_true(prompt_type)
 
     # Prompts that never go to an AI model, so they take no conditional blocks at all, not even model conditions
     PROMPTS_WITHOUT_BLOCKS: tuple[str, ...] = ("stt_names_prompt",)
@@ -227,6 +336,8 @@ class PromptDefinitions:
         if prompt_type in PromptDefinitions.PROMPTS_WITHOUT_BLOCKS:
             if has_condition_tags(text):
                 return "Conditional blocks like {if ...} don't work here: this text goes to speech-to-text, not to an AI model."
+            if has_notes(text):
+                return "Notes like {note: ...} don't work here: this text goes to speech-to-text as it is written."
             return None
         conditions = PromptDefinitions.get_conditions(prompt_type) or ()
         return find_condition_error(text, set(conditions), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""))
@@ -241,6 +352,7 @@ class PromptDefinitions:
         """
         if prompt_type in PromptDefinitions.PROMPTS_WITHOUT_BLOCKS:
             return text
+        text = BuiltInSections().expand_sections(text) # Left by a text that didn't go through the prompt profiles, which expand them first
         conditions = PromptDefinitions.get_conditions(prompt_type) or ()
         applied = apply_conditions(text, set(active or ()), set(conditions), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""))
         return hold_model_blocks(applied)
@@ -254,11 +366,13 @@ class PromptDefinitions:
         """
         if prompt_type in PromptDefinitions.PROMPTS_WITHOUT_BLOCKS:
             return text
+        text = BuiltInSections().expand_sections(text)
         conditions = PromptDefinitions.get_conditions(prompt_type) or ()
         return apply_conditions(text, set(active or ()), set(conditions), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""), model or None)
     
     ALLOWED_PROMPT_VARIABLES_RADIANT = [
                                 "game",
+                                "player_name", # In {reply_format}, only in the turn thought line of conversations the player is in
                                 "name",
                                 "names",                                
                                 "bio",
@@ -406,8 +520,15 @@ class PromptDefinitions:
             super().__init__()
             self.__allowed_prompt_variables = allowed_prompt_variables
             self.__prompt_type = prompt_type
+            self.__shared_sections: ISharedSections = BuiltInSections() # Mantella's own ({reply_format}) until the player's are known
+
+        def use_shared_sections(self, shared_sections: "ISharedSections") -> None:
+            """Accepts the shared sections in the text: they are checked as the text they stand for, the way they are sent. They
+            include Mantella's own sections"""
+            self.__shared_sections = shared_sections
 
         def apply_constraint(self, prompt: str) -> ConfigValueConstraintResult:
+            prompt = self.__shared_sections.expand_sections(prompt)
             problem = PromptDefinitions.find_condition_problem(self.__prompt_type, prompt)
             if problem:
                 return ConfigValueConstraintResult(problem)
@@ -434,7 +555,9 @@ class PromptDefinitions:
                                 Who do you think these belong to?
                                 You are having a conversation with {player_name} (the player) who is {trust} in {location}. {player_name} {player_description} {player_equipment} {equipment}
                                 This conversation is a script that will be spoken aloud, so please keep your responses appropriately concise and avoid text-only formatting such as numbered lists.
-""" + PromptDefinitions.voice_tag_rules("                                ") + PromptDefinitions.voice_tag_example("                                ") + """                                The time is {time} {time_group}.
+                                ## Format rules
+                                {reply_format}
+                                The time is {time} {time_group}.
                                 {weather}
                                 Remember to stay in character.
                                 {actions}
@@ -455,7 +578,9 @@ class PromptDefinitions:
                                     {weather}
                                     You are tasked with providing the responses for the NPCs. Please begin your response with an indication of who you are speaking as, for example: '{name}: Good evening.'.
                                     Please use your own discretion to decide who should speak in a given situation (sometimes responding with all NPCs is suitable).
-""" + PromptDefinitions.voice_tag_rules("                                    ") + PromptDefinitions.voice_tag_example("                                    ", "Ysolda: ") + """                                    {actions}
+                                    ## Format rules
+                                    {reply_format}
+                                    {actions}
                                     Remember, you can only respond as {names}. Ensure to use their full name when responding.
                                     The conversation takes place in {language}."""
         return ConfigValueString("skyrim_multi_npc_prompt","Skyrim Multi-NPC Prompt",PromptDefinitions.BASE_MULTI_PROMPT_DESCRIPTION,skyrim_multi_npc_prompt,[PromptDefinitions.PromptChecker(PromptDefinitions.ALLOWED_PROMPT_VARIABLES_MULTI, "skyrim_multi_npc_prompt")])
@@ -526,7 +651,8 @@ Ysolda: Thank God. Relief floods her words as she exhales, eager to move on.
 - **Always Use Punctuation** at the end of a sentence.  
 - **No Special Characters:** The use of special characters, asterisks, dashes (-), or quotation marks is STRICTLY PROHIBITED{if audio_tags or directions} (the voice tags below are allowed){end if}  
 - **Use ! and ALL CAPS** for emphasis when fitting.
-""" + PromptDefinitions.voice_tag_rules() + PromptDefinitions.voice_tag_example(speaker="Ysolda: ") + """
+## Format rules
+{reply_format}
 
 **=== END OF IMPORTANT SECTION ===**
 
@@ -715,20 +841,7 @@ Content Guidelines:
 - Do not wrap the utterance in quotes
 - Format all spoken words and narrations with the NPC's full name followed by their dialogue.
 - No asterisks. You can use all caps instead.
-""" + PromptDefinitions.voice_tag_rules() + """
-- At the very END of the response, after ALL spoken lines and actions are finished, you MUST add one unspoken private thought per NPC who spoke
-- Never place thoughts before or between dialogue lines.
-- Format the private thought using: <<thought Full Name>> <<action next turn Full Name>>
-  - Must be a few short sentences written strictly in the first person ("I", "my", "me").
-{if npc_event}
-  - Must express {names}'s internal reaction/feelings to what just happened and to the people involved, and what **impactful** actions they will immediately take, or what **impactful** new topics they would bring up in the next turn to ** concretely ** move the scene forward. Do NOT use conditional framing like "if..., then...", "in case...", or "only if...". State exactly what they are going to do/say/ask.
-{else}
-  - Must express {names}'s internal reaction/feelings to what just happened, to the people involved{if not director} (including {player_name}){end if},  and what **impactful** actions they will immediately take, or what **impactful** new topics they would bring up in the next turn to ** concretely ** move the conversation forward. Do NOT use conditional framing like "if..., then...", "in case...", or "only if...". State exactly what they are going to do/say/ask.
-{end if}
-
-Response format example:
-""" + PromptDefinitions.voice_tag_example(speaker="Ysolda: ", heading="", plain=True) + """<<thought Ysolda>> My heart is hammering against my ribs standing out here in the open. If the guards catch wind of this shipment, my trading license is forfeit.
-<<action next turn Ysolda>>  I need to make the handoff quickly and get back behind the city gates.
+{reply_format}
 
 
 
@@ -830,16 +943,7 @@ Always use the most recent memory to determine the current relationship
 - Do not wrap the utterance in quotes
 - Format all spoken words and narrations with the NPC's full name followed by their dialogue.
 - No asterisks. You can use all caps instead.
-""" + PromptDefinitions.voice_tag_rules() + """
-- At the very END of the response, after ALL spoken lines and actions are finished, you MUST add one unspoken private thought per NPC who spoke
-- Never place thoughts before or between dialogue lines.
-- Format the private thought using: <<thought Full Name>> <<action next turn Full Name>>
-  - Must be a few short sentences written strictly in the first person ("I", "my", "me").
-  - Must express {names}'s internal reaction/feelings to what just happened, to the people involved (including {player_name}),  and what **impactful** actions they will immediately take, or what **impactful** new topics they would bring up in the next turn to ** concretely ** move the conversation forward. Do NOT use conditional framing like "if..., then...", "in case...", or "only if...". State exactly what they are going to do/say/ask.
-
-Response format example:
-""" + PromptDefinitions.voice_tag_example(speaker="Ysolda: ", heading="", plain=True) + """<<thought Ysolda>> My heart is hammering against my ribs standing out here in the open. If the guards catch wind of this shipment, my trading license is forfeit.
-<<action next turn Ysolda>>  I need to make the handoff quickly and get back behind the city gates.
+{reply_format}
 
 
 
@@ -1108,7 +1212,9 @@ Always use the most recent memory to determine the current relationship
                                     {weather}
                                     You are tasked with providing the responses for the NPCs. Please begin your response with an indication of who you are speaking as, for example: '{name}: Good evening.'. 
                                     Please use your own discretion to decide who should speak in a given situation (sometimes responding with all NPCs is suitable).
-""" + PromptDefinitions.voice_tag_rules("                                    ") + PromptDefinitions.voice_tag_example("                                    ", "Ysolda: ") + """                                    {actions}
+                                    ## Format rules
+                                    {reply_format}
+                                    {actions}
                                     Remember, you can only respond as {names}. Ensure to use their full name when responding.
                                     The conversation takes place in {language}."""
         return ConfigValueString("skyrim_radiant_prompt","Skyrim Radiant Conversation Prompt (deprecated)",PromptDefinitions.BASE_RADIANT_DESCRIPTION,skyrim_radiant_prompt,[PromptDefinitions.PromptChecker(PromptDefinitions.ALLOWED_PROMPT_VARIABLES_RADIANT, "skyrim_radiant_prompt")])
@@ -1633,6 +1739,8 @@ If {name} does nothing, do not call any functions."""
         "nearby_event": "you picked Nearby Event on the Conversation Wheel.",
         "random_event": "you picked Random Event on the Conversation Wheel.",
         "after_event": "the first choice right after you picked a Talk, Nearby or Random Event on the Conversation Wheel: who reacts to it first.",
+        "turn_thoughts": "Turn Thoughts is on (Large Language Model tab, Thoughts and Reflections): after each reply, NPCs write a short unspoken thought.",
+        "radiant": "two NPCs are talking among themselves, without you (a radiant conversation).",
     }
     # What it means when none of a prompt's kinds of conversation is true
     CONDITION_NONE_MEANINGS: dict[str, str] = {
@@ -1697,18 +1805,24 @@ If {name} does nothing, do not call any functions."""
         if not conditions:
             return ("**Model conditions:** write text for some AI models only inside `{if model has claude}` ... `{else}` ... `{end if}`. "
                     "Only the text for the model that gets this prompt is sent. A tag alone on its line takes its whole line with it. "
-                    f"{PromptDefinitions.MODEL_CONDITION_MEANING}")
+                    f"{PromptDefinitions.MODEL_CONDITION_MEANING}\n\n{PromptDefinitions.NOTE_MEANING}")
         lines = ["**Conditional blocks:** write what differs between situations inside `{if ...}` ... `{else if ...}` ... `{else}` ... `{end if}`. "
                  "Only the text for the situation at hand is sent. A tag alone on its line takes its whole line with it. "
                  "Conditions can be combined with `not`, `and` and `or`, for example `{if shout or npc_event}`.",
                  "",
                  "**Conditions:**"]
-        lines += [f"- `{name}`: {PromptDefinitions.condition_meaning(name)}" for name in conditions]
+        never_true = PromptDefinitions.NEVER_TRUE.get(prompt_type, frozenset())
+        lines += [f"- `{name}`: {PromptDefinitions.condition_meaning(name)}" for name in conditions if name not in never_true]
         none_meaning = PromptDefinitions.CONDITION_NONE_MEANINGS.get(prompt_type)
         if none_meaning:
             lines.append(f"- {none_meaning}")
         lines.append(f"- `model has ...`, `model is ...`: {PromptDefinitions.MODEL_CONDITION_MEANING}")
+        lines += ["", PromptDefinitions.NOTE_MEANING]
         return "\n".join(lines)
+
+    # How to write a note (src/prompt_conditions.py, NOTE_RE), in the player's words
+    NOTE_MEANING = ("**Notes:** `{note: what this part does}` explains a part of the prompt to whoever reads it here. The AI never gets it. "
+                    "A note alone on its line takes its whole line with it. Keep it on one line, with no curly brackets inside.")
 
     # When a model condition is true, in the player's words
     MODEL_CONDITION_MEANING = ("`model has claude` is true when the AI model that gets this prompt has \"claude\" in its name, and "

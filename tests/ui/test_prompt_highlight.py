@@ -154,7 +154,7 @@ def test_the_profile_editor_prompt_text_follows_the_chosen_prompt_type(tmp_path)
         SettingsUIConstructor(config).render_prompt_profile_editor(ConfigValueGroup("prompt_profiles", "Prompt Profiles", "", []))
     on_type = next(d.fn for d in demo.fns if getattr(d.fn, "__name__", "") == "on_type_change")
     text_update = on_type("Skyrim Game Master Decision Instructions")[4]
-    assert text_update["value"] == ""
+    assert text_update["value"] == config.definitions.get_string_value("skyrim_game_master_decision_instructions") # the prompt in use
     assert text_update["elem_classes"] == ["multiline-textbox", *prompt_box_classes("skyrim_game_master_decision_instructions")]
 
 

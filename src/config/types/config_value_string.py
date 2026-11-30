@@ -24,9 +24,12 @@ class ConfigValueString(ConfigValue[str]):
     def __strip_lines(self, text: str) -> str:
         # Preserve user-intended indentation. Remove only trailing whitespace and
         # normalize common code indentation introduced by triple-quoted strings.
+        # The first line is left out of the measure: it follows the opening quotes, so it has no code indentation,
+        # and counting it would keep the indentation on every other line
         try:
             import textwrap
-            dedented = textwrap.dedent(text)
+            first_line, newline, other_lines = text.partition("\n")
+            dedented = first_line + newline + textwrap.dedent(other_lines)
         except Exception:
             dedented = text
         return "\n".join(line.rstrip() for line in dedented.splitlines())

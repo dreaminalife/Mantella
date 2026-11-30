@@ -28,6 +28,9 @@ from src.config.config_json_writer import ConfigJsonWriter
 from src.config.config_file_writer import ConfigFileWriter
 from src.config.types.config_value_string import ConfigValueString
 from src.prompt_profile_manager import PromptProfileManager
+from src.config.prompt_texts import ConfigPromptTexts
+from src.config.built_in_texts import BuiltInTexts, IBuiltInTexts
+from src.config.definitions.prompt_definitions import PromptDefinitions
 from src.logs.log_detail import LogDetail
 from src.logs.log_setup import ILogSetup
 from src.logs.log_topic import LogChoices, LogTopic
@@ -60,6 +63,8 @@ class ConfigLoader:
         self.__actions = [a for a in ConfigLoader.load_actions_from_json(path_to_actions) if a.identifier not in NOT_OFFERED]
         voice_setups_for(mygame_folder_path) # the player's voice setups go in the TTS Service list
         self.__definitions: ConfigValues = MantellaConfigValueDefinitionsNew.get_config_values(self.is_run_integrated, self.__actions, self.__on_config_value_change)
+        self.__prompt_profile_manager.use_prompt_texts(ConfigPromptTexts(self.__definitions))
+        self.__use_shared_sections_in_prompts_tab() # Before config.ini is read: its prompts may use them
         if not os.path.exists(self.__file_name):
             log.info("Cannot find 'config.ini'. Assuming first time usage of MantellaSoftware and creating it.")
             self.__write_config_state(self.__definitions)
@@ -78,6 +83,7 @@ class ConfigLoader:
         has_action_switches = False
         has_retired_log_keys = False
         has_retired_models = False # A setting named an AI model that's no longer offered
+        stored_texts: list[ConfigValueString] = [] # The text settings config.ini has: a prompt never changed follows the built-in text again
         action_keys = {actions_key(kind) for kind in ACTION_KINDS}
         for section_name in config.sections():
             for (each_key, each_value) in config.items(section_name):
@@ -101,15 +107,21 @@ class ConfigLoader:
                     unescaped_value = ConfigFileWriter.unescape_hash_symbols(each_value)
                     # Attempt to JSON-decode string values first if they were encoded to preserve whitespace
                     if isinstance(config_value, ConfigValueString):
+                        text = unescaped_value
                         try:
                             import json
                             decoded = json.loads(unescaped_value)
                             # Only accept if decoding produced a string
                             if isinstance(decoded, str):
-                                config_value.parse(decoded)
-                                continue
+                                text = decoded
                         except Exception:
                             pass
+                        result = config_value.parse(text)
+                        if result.is_success:
+                            stored_texts.append(config_value)
+                        elif config_value.follows_built_in:
+                            self.__keep_refused_text(config_value, text, result.error_message)
+                        continue
                     result = config_value.parse(unescaped_value)
                     if each_key in VOICE_SERVICE_KEYS and not result.is_success:
                         utils.play_error_sound()
@@ -131,15 +143,64 @@ class ConfigLoader:
 
         moved_models = self.__carry_over_models() # also on a start that writes a backup, often the first after an update
         moved_from_piper = self.__carry_over_missing_piper()
+        moved_texts, replaced_texts = self.__carry_over_built_in_texts(stored_texts, BuiltInTexts())
+        if replaced_texts:
+            create_back_up_configini = True # The saved prompts it replaced stay in the backup, also if one was the player's on purpose
         if create_back_up_configini:
             self.__write_config_state(self.__definitions, True)
-        elif moved_models or has_retired_log_keys or has_retired_models or moved_from_piper:
+        elif moved_models or has_retired_log_keys or has_retired_models or moved_from_piper or moved_texts:
             self.__write_config_state(self.__definitions)
 
         self.__is_initial_load = False
         self.__update_config_values_from_current_state()
         self.__has_any_value_changed = False
     
+    def __use_shared_sections_in_prompts_tab(self) -> None:
+        """The Prompts tab's prompts accept the shared sections of the prompt profiles, as a profile's text does (Fallout 4's prompts,
+        which have no profiles, don't). They are filled in when the prompt is sent (PromptProfileManager.resolve_prompt)"""
+        for group in self.__definitions.base_groups:
+            for setting in group.value:
+                if not PromptProfileManager.is_known_type(setting.identifier):
+                    continue
+                for constraint in setting.constraints:
+                    if isinstance(constraint, PromptDefinitions.PromptChecker):
+                        constraint.use_shared_sections(self.__prompt_profile_manager)
+
+    def __carry_over_built_in_texts(self, texts: list[ConfigValueString], built_in_texts: IBuiltInTexts) -> tuple[bool, bool]:
+        """Older versions saved every prompt in config.ini, also one the player never changed, and that copy hid every newer built-in
+        text. A saved prompt that is one of its built-in texts, today's or an older one, follows the built-in text again: it gets
+        today's, and is no longer saved (ConfigValue.follow_built_in). A prompt the player changed is kept.
+
+        Returns:
+            (whether config.ini must be written again: also when a saved prompt is exactly today's built-in text, so it stops being saved
+            before that text changes, whether a saved text was replaced: then config.ini is backed up first)"""
+        followed: list[str] = []
+        saved_built_in = False
+        for setting in texts:
+            built_in = setting.default_value
+            if not setting.follows_built_in or not built_in_texts.is_built_in(setting.identifier, setting.value, built_in):
+                continue
+            saved_built_in = True
+            if setting.value != built_in:
+                setting.value = built_in
+                followed.append(setting.name)
+        if followed:
+            log.info(f"These prompts were never changed, so they now use Mantella's newest built-in text: {', '.join(followed)}. "
+                     "Your config.ini as it was is kept next to it as config_backup_<number>.ini.")
+        return saved_built_in, bool(followed)
+
+    def __keep_refused_text(self, setting: ConfigValueString, text: str, problem: str):
+        """A prompt of the player's own that can't be used as it is (e.g. a variable it doesn't take any more): the built-in text is
+        used meanwhile, and config.ini keeps theirs (ConfigValue.refused_text) until they change the prompt"""
+        setting.refused_text = text
+        reason = problem.strip()
+        if not reason.endswith((".", "!", "?")):
+            reason += "."
+        utils.play_error_sound()
+        log.warning(f"Your {setting.name} in config.ini can't be used as it is: {reason} Mantella uses the built-in text until you fix it. "
+                    f"Your text stays in config.ini under {setting.identifier}: copy it from there into {setting.name} in Mantella's settings, "
+                    "fix it and save.")
+
     def __carry_over_missing_piper(self) -> bool:
         """Piper picked but not on this PC. Piper and its voices come with the original Mantella mod, not with this one: a player who
         removed the original Mantella gets Pocket TTS as the TTS Service and no backup in place of Piper, instead of NPCs that stay silent.
@@ -309,6 +370,20 @@ class ConfigLoader:
         if cv.value == order:
             return
         cv.value = order
+        if not already_changed:
+            self.__has_any_value_changed = False
+
+    def shows_deprecated_prompts_tab(self) -> bool:
+        """The Prompts tab opens on the deprecated layout instead of the prompt profiles: the one the player switched to last"""
+        return self.__definitions.get_bool_value("prompts_deprecated_view")
+
+    def save_shows_deprecated_prompts_tab(self, shown: bool) -> None:
+        """Remembers the Prompts tab's layout. Like the tab order, not a change of settings for the next request"""
+        already_changed = self.__has_any_value_changed
+        setting = self.__definitions.get_config_value_definition("prompts_deprecated_view")
+        if setting.value == shown:
+            return
+        setting.value = shown
         if not already_changed:
             self.__has_any_value_changed = False
 
@@ -620,6 +695,7 @@ Summary LLM parameter list must follow the Python dictionary format: https://www
             self.llm_response_timeout = self.__definitions.get_int_value("llm_response_timeout")
             self.read_thoughts_after_sentence_cap = self.__definitions.get_bool_value("read_thoughts_after_sentence_cap")
             self.turn_thoughts_to_keep = self.__definitions.get_int_value("turn_thoughts_to_keep")
+            self.turn_thoughts = self.__definitions.get_bool_value("turn_thoughts")
             self.drop_last_sentences_single = self.__definitions.get_int_value("drop_last_sentences_single")
             self.replace_braille_blank = self.__definitions.get_bool_value("replace_braille_blank")
             self.llm = self.__definitions.get_string_value("model")

@@ -158,16 +158,23 @@ Every line is first made as loud as the game's own lines, then this is applied. 
         models = ServiceModels.of(group)
         return ConfigValueString(models.list_setting, f"{group}'s added and removed models", "Kept by Mantella.", "", is_hidden=True).in_folded_part(group)
 
+    # The Audio tags and Directions switches, by identifier: turning one on reminds the player of {reply_format} (settings_ui_constructor.py)
+    VOICE_TAG_SWITCHES: set[str] = set()
+    VOICE_TAG_SWITCH_NOTE = ("\nThe AI learns about them from reply_format, a shared section on the Prompts tab. Mantella's conversation prompts "
+                             "already use it. A conversation prompt you wrote yourself needs {reply_format} in it.")
+
     @staticmethod
     def get_audio_tags_config_value(module, group: str, description: str) -> ConfigValue:
         """The Audio tags switch of a service that makes sounds (src/tts/voice_tags.py): *module* has AUDIO_TAGS_SETTING"""
-        description += "\nNeeds the default prompts: if you changed yours, reset them to default."
+        TTSDefinitions.VOICE_TAG_SWITCHES.add(module.AUDIO_TAGS_SETTING)
+        description += TTSDefinitions.VOICE_TAG_SWITCH_NOTE
         return ConfigValueBool(module.AUDIO_TAGS_SETTING, "Audio tags", description, False).in_folded_part(group)
 
     @staticmethod
     def get_directions_config_value(module, group: str, description: str) -> ConfigValue:
         """The Directions switch of a service that takes directions: *module* has DIRECTIONS_SETTING"""
-        description += "\nNeeds the default prompts: if you changed yours, reset them to default."
+        TTSDefinitions.VOICE_TAG_SWITCHES.add(module.DIRECTIONS_SETTING)
+        description += TTSDefinitions.VOICE_TAG_SWITCH_NOTE
         return ConfigValueBool(module.DIRECTIONS_SETTING, "Directions", description, False).in_folded_part(group)
 
     class JsonObjectChecker(ConfigValueConstraint[str]):

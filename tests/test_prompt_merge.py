@@ -8,18 +8,20 @@ import pytest
 from src.config.definitions.prompt_definitions import PromptDefinitions as P
 
 FIXTURES = Path(__file__).parent / "prompt_merge_fixtures"
+NL_JOIN = "\n"
 
 # (merged prompt, the old prompt it replaces, the conditions that are true in that old prompt's situation)
+# The old Game Master NPC prompts always asked for turn thoughts: now only while Turn Thoughts is on (turn_thoughts)
 CASES = [
     ("skyrim_game_master_prompt", "skyrim_game_master_prompt", set()),
     ("skyrim_game_master_prompt", "skyrim_game_master_director_prompt", {"director"}),
     ("skyrim_game_master_prompt", "skyrim_shout_game_master_prompt", {"shout"}),
     ("skyrim_game_master_prompt", "skyrim_shout_room_game_master_prompt", {"say_to_room"}),
     ("skyrim_game_master_prompt", "skyrim_npc_event_game_master_prompt", {"npc_event"}),
-    ("skyrim_game_master_npc_prompt", "skyrim_game_master_npc_prompt", set()),
-    ("skyrim_game_master_npc_prompt", "skyrim_game_master_director_npc_prompt", {"director"}),
-    ("skyrim_game_master_npc_prompt", "skyrim_shout_npc_prompt", {"shout"}),
-    ("skyrim_game_master_npc_prompt", "skyrim_npc_event_npc_prompt", {"npc_event"}),
+    ("skyrim_game_master_npc_prompt", "skyrim_game_master_npc_prompt", {"turn_thoughts"}),
+    ("skyrim_game_master_npc_prompt", "skyrim_game_master_director_npc_prompt", {"director", "turn_thoughts"}),
+    ("skyrim_game_master_npc_prompt", "skyrim_shout_npc_prompt", {"shout", "turn_thoughts"}),
+    ("skyrim_game_master_npc_prompt", "skyrim_npc_event_npc_prompt", {"npc_event", "turn_thoughts"}),
     ("skyrim_conversation_event_generator_prompt", "skyrim_conversation_event_generator_prompt", {"talk_event"}),
     ("skyrim_conversation_event_generator_prompt", "skyrim_nearby_event_generator_prompt", {"nearby_event"}),
     ("skyrim_conversation_event_generator_prompt", "skyrim_random_event_generator_prompt", {"random_event"}),
@@ -45,9 +47,23 @@ ADDED_SINCE = {
 # Changed in a merged prompt's branch after the merge: merged prompt -> (old text, new text)
 OLD_EXAMPLE = "Ysolda: Keep your voice down. We're here to close the deal,  we don't want to draw the attention of the town guard.\n"
 NEW_EXAMPLE = "Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile, like we're two old friends out for a walk.\n"
+# Written indented in the code, which the AI got until the indentation was removed from the built-in texts: compared line by line, without it
+INDENT_REMOVED = {"memory_prompt"}
 CHANGED_SINCE = {
     "skyrim_game_master_npc_prompt": [(OLD_EXAMPLE, NEW_EXAMPLE)], # The reply example, written to show sounds, moods and directions
 }
+# Rewritten in a merged prompt's branch after the merge, and checked on its own: merged prompt -> ((start, end) in the old text, in the new).
+# The turn thoughts and the example, now in {reply_format} under headings (tests/tts/test_voice_tags.py, tests/prompt_profiles/test_reply_format_section.py)
+REWRITTEN_SINCE = {
+    "skyrim_game_master_npc_prompt": ((NL_JOIN + "- At the very END", "city gates." + NL_JOIN),
+                                      (NL_JOIN + "### Turn thoughts", "city gates." + NL_JOIN * 2)),
+}
+
+
+def cut(text: str, start: str, end: str) -> str:
+    """*text* without the part from *start* to *end*"""
+    first = text.index(start)
+    return text[:first] + text[text.index(end, first) + len(end):]
 
 
 def default(prompt_type: str) -> str:
@@ -65,6 +81,11 @@ def test_each_branch_is_the_old_prompt(merged, old, conditions):
     if added:
         assert text.count(added) == 1
         text = text.replace(added, "")
+    rewritten = REWRITTEN_SINCE.get(merged)
+    if rewritten and rewritten[0][0] in old_text:
+        old_text, text = cut(old_text, *rewritten[0]), cut(text, *rewritten[1])
+    if merged in INDENT_REMOVED:
+        text, old_text = (NL_JOIN.join(line.strip() for line in t.splitlines()) for t in (text, old_text))
     assert text == old_text
 
 

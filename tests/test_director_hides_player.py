@@ -167,5 +167,9 @@ def test_a_directed_conversation_is_remembered_without_the_player_even_with_only
 
 
 def test_the_memory_prompt_without_director_mode_is_unchanged():
+    """Compared line by line without the indentation, which the built-in texts no longer have (the fixture was saved with it)"""
     memory = PromptDefinitions.get_memory_prompt_config_value().default_value
-    assert PromptDefinitions.apply_prompt_conditions("memory_prompt", memory, set()) == (FIXTURES / "memory_prompt.txt").read_text(encoding="utf-8")
+    def unindented(text: str) -> list[str]:
+        return [line.strip() for line in text.splitlines()]
+    sent = PromptDefinitions.apply_prompt_conditions("memory_prompt", memory, set())
+    assert unindented(sent) == unindented((FIXTURES / "memory_prompt.txt").read_text(encoding="utf-8"))

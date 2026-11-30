@@ -843,7 +843,9 @@ class Conversation:
                 old_equipment != new_equipment or
                 old_player_equipment != new_player_equipment
             )
-            if prompt_context_changed and self.__messages and len(self.__messages) > 0:
+            # Not when people joined or left: the conversation type is chosen again just below, and its prompt is built then. Built here,
+            # it would be the prompt of the type before, e.g. the Radiant prompt every conversation starts with until its people are added
+            if prompt_context_changed and not self.__context.have_actors_changed and self.__messages and len(self.__messages) > 0:
                 new_prompt = self.__conversation_type.generate_prompt(self.__context)
                 is_multi = self.__context.npcs_in_conversation.contains_multiple_npcs()
                 self.__messages.modify_messages(

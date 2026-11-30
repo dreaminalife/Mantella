@@ -43,7 +43,8 @@ def test_default_tab_names_inserts_extra_tabs(tmp_path):
 
     assert "Game" in names
     assert "Hidden" not in names
-    assert names.index("Prompt Profiles") < names.index(LIVE_CONVERSATION_TAB)
+    assert names.index("Prompts") + 1 == names.index(LIVE_CONVERSATION_TAB)
+    assert "Prompt Profiles" not in names # on the Prompts tab
     assert names[-3:] == [BIO_EDITOR_TAB, TAG_EDITOR_TAB, DOCUMENTATION_TAB]
 
 

@@ -51,5 +51,5 @@ def test_problem_message_names_the_setting(identifier, says_game_tab):
     message = settings_problem_message(fake_config({identifier: ["\nThere's no Sound\\Voice\\Mantella.esp in C:\\Mods\n  More help: here"]}))
     assert "Mantella can't start until these settings are fixed:" in message
     name = "Skyrim VR: Path to Mantella Spell Mod" if says_game_tab else "xVASynth Folder"
-    assert f"- {name}:There's no Sound\\Voice\\Mantella.esp in C:\\Mods\n    More help: here" in message
+    assert f"- {name}: There's no Sound\\Voice\\Mantella.esp in C:\\Mods\n    More help: here" in message
     assert ("Game tab: http://localhost:4999/ui" in message) == says_game_tab

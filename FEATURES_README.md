@@ -1101,21 +1101,31 @@ Sequential LLM pools work the same way: each model in the sequential list can st
 
 ## Prompt Profiles
 
-### Use cases
+### What it does
 
-**Prompt Profiles** store the *prompt text* itself. You can totally ignore it if you just want to use the original prompts without considering creating prompt profiles. It is a quality of life feature to help you manage prompts and switch between prompts/store different version of prompts.
+Keep several versions of each prompt and switch between them without copy-pasting. Try a more experimental director prompt, a shorter memory prompt or a different inner-monologue style, and switch back in one click if you don't like it. A punchy one-on-one prompt for tavern talk, a stricter one for serious companions: flip **Active profile** instead of rewriting the prompt.
 
-Why a second system:
+Each prompt's list starts with two entries of Mantella's, then your own profiles:
 
-- **A/B test prompts** in **runtime** without overwriting the Prompts tab. Keep a “safe default” there and switch between experimental prompts to test them out on the fly. For example, a more experimental director prompt, a shorter memory prompt, or a different inner-monologue style when you want it.
-- **Swap jobs quickly** — a punchy one-on-one prompt for tavern talk, a stricter one for serious companions, a group-chat director prompt for multi-NPC. Flip **Active profile** instead of copy-pasting.
-- **Keep the Prompts tab as a fallback.** If nothing is activated for a type, Mantella uses whatever is in the Prompts tab. Editing the Prompts tab never rewrites a saved profile, and saving a profile never overwrites the Prompts tab.
+| Entry | What it is |
+| --- | --- |
+| **Prompt from the deprecated Prompts tab** | Your text from the older layout of the Prompts tab. It's active until you pick something else, so nothing changes when you update Mantella. You can edit it in the profiles or in the older layout. It can't be renamed or deleted. |
+| **Default** | Mantella's own prompt. It can't be changed and always has the newest text of each update. To make your own version, pick it, type a new **Name** and click **Save**. |
+| Your profiles | The versions you saved. |
+
+### Where to find it
+
+The **Prompts** tab. It opens on the prompt profiles. The switch in its top right corner shows the **Deprecated Prompts tab**: the layout from older versions of Mantella, with every prompt on one page. It's deprecated and may be removed in a later update. Your text there is already the **Prompt from the deprecated Prompts tab** entry, so there's nothing to move. The tab opens on the layout you used last. Fallout 4's prompts have no profiles: they're only in the deprecated layout.
+
+**Prompts you never changed stay up to date.** A **Prompt from the deprecated Prompts tab** that still has Mantella's built-in text isn't saved in config.ini, so each update of Mantella brings its improved text. Once you change a prompt, your text is saved and kept. The **Default** button in the deprecated layout puts a prompt back on the built-in text, and from then on it follows the updates again. Older versions saved every prompt, also ones nobody changed. When Mantella starts, a saved prompt that matches any text Mantella ever had built in goes back to the built-in text, and the log names those prompts. Before that, your config.ini is copied to `config_backup_<number>.ini` next to it, so nothing is lost even if you kept an older built-in text on purpose.
+
+**Your prompt is never thrown away.** If a prompt you wrote can't be used any more, for example because it has a variable that prompt no longer takes, Mantella uses the built-in text for now and the log says what is wrong. Your text stays in config.ini until you save a new one or click **Default**.
 
 ### What are prompt profiles?
 
-Named prompt overlays, stored in `data/prompt_profiles.json`. Edited in the **Prompt Profiles** tab.
+Named versions of a prompt, stored in `data/prompt_profiles.json`. Edited on the **Prompts** tab.
 
-They are **per prompt type**. Skyrim Prompt, Multi-NPC, Multi-NPC Director, Radiant, the [Game Master](#game-master-mode) prompts (Game Master, Game Master NPC and the three Decision prompts), the five [NPC Initiative](#npc-initiative) prompts, the [NPC Event](#npc-events) Generator and Wind-Down prompts, the [Talk/Nearby/Random Event](#talk-nearby-and-random-events) Generator prompt, the [Shout](#shout) and [Say To Room](#say-something-to-the-room) prompts (Decision Nearby Criteria, Say To Room Decision Nobody Criteria, the four Spoken To / Part Of Event criteria and the Group Answer Note), Memory, Inner Monologue, Personal Reflection, Resummarize, Vision, the [Advanced Actions](#npc-actions) Prompt, [Speech-to-Text Names](#names-sent-with-every-line), the radiant start/end prompts, and the two [Decensor Bypass](#decensor-bypass) prompts each have their own named set. Fallout 4 conversation prompts are not overlay types — those still come from the Prompts tab. Shared types (memory, thoughts, reflection, vision, radiant start/end, decensor) apply regardless of game.
+They are **per prompt type**. Skyrim Prompt, Multi-NPC, Multi-NPC Director, Radiant, the [Game Master](#game-master-mode) prompts (Game Master, Game Master NPC and the three Decision prompts), the five [NPC Initiative](#npc-initiative) prompts, the [NPC Event](#npc-events) Generator and Wind-Down prompts, the [Talk/Nearby/Random Event](#talk-nearby-and-random-events) Generator prompt, the [Shout](#shout) and [Say To Room](#say-something-to-the-room) prompts (Decision Nearby Criteria, Say To Room Decision Nobody Criteria, the four Spoken To / Part Of Event criteria and the Group Answer Note), Memory, Inner Monologue, Personal Reflection, Resummarize, Vision, the [Advanced Actions](#npc-actions) Prompt, [Speech-to-Text Names](#names-sent-with-every-line), the radiant start/end prompts, and the two [Decensor Bypass](#decensor-bypass) prompts each have their own named set. Fallout 4 conversation prompts have no profiles: those always come from the deprecated Prompts tab. Shared types (memory, thoughts, reflection, vision, radiant start/end, decensor) apply regardless of game.
 
 Profiles can also reuse blocks of text through [shared sections](#shared-sections).
 
@@ -1127,7 +1137,7 @@ The tab has two dropdowns on purpose:
 | Control            | What it does                                                                                                                |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | **Edit profile**   | Which saved text you are looking at / changing. **Save** writes the **Prompt text**; it does **not** make the profile live. |
-| **Active profile** | Which text actually runs. Choose **None (use Prompts tab)** to fall back.                                                   |
+| **Active profile** | Which text actually runs. **Default** for Mantella's own prompt, **Prompt from the deprecated Prompts tab** for your older text. |
 
 
 **Save vs Rename vs Delete** all act on the selected **Edit profile**. None of them change **Active profile** except as noted below.
@@ -1137,45 +1147,59 @@ The tab has two dropdowns on purpose:
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Save**   | Writes the current **Prompt text**. If **Name** matches the selected edit profile, that profile is updated. If **Name** is new, a **new** profile is created (the old one is left as-is — this is how you duplicate). | Does not rename. Does not activate the result. If **Name** already belongs to a *different* profile, Save is rejected so you do not overwrite the wrong one. |
 | **Rename** | Changes only the **label** of the selected edit profile to whatever is in **Name**. If that profile was active, the active slot follows the new name.                                                                 | Does not write **Prompt text**. Unsaved text edits are not stored by Rename — Save those first.                                                              |
-| **Delete** | Removes the selected edit profile. If it was active, that type falls back to the Prompts tab.                                                                                                                         | —                                                                                                                                                            |
+| **Delete** | Removes the selected edit profile. If it was active, **Prompt from the deprecated Prompts tab** is active again.                                                                                                       | —                                                                                                                                                            |
 
 
 Typical mix-up: you type a new **Name** and click **Save**, expecting a rename. That **creates a second profile** instead. Use **Rename** to change the name of the one you already have.
 
 ### Quick start
 
-1. Open the **Prompt Profiles** tab.
+1. Open the **Prompts** tab.
 2. Pick a **Prompt type** (for example **Skyrim Prompt**).
-3. Paste or write the prompt in **Prompt text**, give it a **Name**, click **Save**.
-4. Set **Active profile** to that name.
-5. Start or continue a conversation. With [Hot Swap](#hot-swap) on, the next request uses the overlay.
+3. Pick **Default** in **Edit profile**, type a new **Name** and click **Save**: you now have your own copy of Mantella's prompt.
+4. Change its **Prompt text** and click **Save**.
+5. Set **Active profile** to that name.
+6. Start or continue a conversation. With [Hot Swap](#hot-swap) on, the next request uses the overlay.
 
-To go back: set **Active profile** to **None (use Prompts tab)**.
+To go back: set **Active profile** to **Prompt from the deprecated Prompts tab**, or to **Default** for Mantella's own prompt.
 
 **Notes**
 
 - Activating (or editing the already-active profile) notifies Mantella so the overlay is picked up; you do not need Reload Character Data.
-- **Load from Prompts tab** (next to the prompt editor) copies the Prompts tab text of the selected **Prompt type** into **Prompt text**. Handy as a starting point for a new profile, or to pick up a new default prompt. Nothing is saved until you click **Save**; refresh the page to discard it.
+- To start a profile from your older text, pick **Prompt from the deprecated Prompts tab** in **Edit profile**, type a new **Name** and click **Save**.
 
 ### Shared sections
 
-**Prompt Profiles** tab → **Shared sections**, below the prompt editor (**Edit shared section**, **Section name**, **Section text**, and the **Save** / **Rename** / **Delete** buttons).
+**Prompts** tab → **Shared sections**, below the prompt editor (**Edit shared section**, **Section name**, **Section text**, and the **Save** / **Rename** / **Delete** buttons).
 
-A shared section is a block of prompt text you write **once** and insert into any prompt profile by name, like a custom prompt variable. For example, save your roleplay rules as `roleplay_section`, then put `{roleplay_section}` in your one-on-one profile, your multi-NPC profile, and your Game Master NPC profile.
+A shared section is a block of prompt text you write **once** and insert into any prompt by name, like a custom prompt variable: in a prompt profile, or straight into a prompt on the Prompts tab. For example, save your roleplay rules as `roleplay_section`, then put `{roleplay_section}` in your one-on-one prompt, your multi-NPC prompt, and your Game Master NPC prompt.
 
-Edit the section once and every active profile that uses it sends the new text on the next request. No copy-pasting the same rules into five prompts and forgetting to update one of them.
+Edit the section once and every prompt that uses it sends the new text on the next request. No copy-pasting the same rules into five prompts and forgetting to update one of them.
 
 - Sections are stored with the profiles in `data/prompt_profiles.json`.
 - A section can contain built-in variables such as `{name}` or `{player_name}`. They are filled in when the prompt is sent, the same as if you had typed them into the profile.
 - A section **cannot** contain another shared section.
 - Section names can only use letters, digits, and underscores, and cannot reuse a built-in variable name (e.g. `bio`).
-- Sections are expanded **only in active prompt profiles**. Text in the Prompts tab is sent as written.
+- Sections work in active prompt profiles and on the Prompts tab. Fallout 4's prompts don't take them.
 
-**Broken variables block the request.** If an active profile uses `{some_section}` that no longer exists (renamed or deleted), or a section expands to a variable that prompt type does not allow, Mantella **refuses that LLM call** and logs `Refusing LLM call. Broken prompt variable '{...}'.` instead of sending a half-filled prompt. Saving such a profile is rejected in the UI too. The **Variables** section under the prompt type lists the built-in variables and your shared sections for the selected prompt type.
+**Mantella's own section: `reply_format`.** It is always in the **Shared sections** list. It tells the AI how NPCs write each reply, in three parts:
+- **Voice tags:** the sounds, moods, directions and word styles the NPCs' voices can perform, such as `[laugh]` or `[whisper]`. The AI only gets the lines that fit the voices in the conversation, and none for voices that take no tags.
+- **Turn thoughts:** after each reply, every NPC who spoke writes a short unspoken thought (see [Turn Thoughts](#turn-thoughts)). Only sent while **Turn Thoughts** is on.
+- **One example reply,** with the tags the voices take and the thought lines.
+
+Every built-in conversation prompt uses it as `{reply_format}`: Skyrim Prompt, Multi-NPC, Multi-NPC Director, Radiant, Game Master NPC and NPC Initiative. Grey notes in its text explain each part.
+
+- Leave it as it is, and every update of Mantella brings you its improved text.
+- Change it and click **Save**, and your text is used from then on, in every prompt that has `{reply_format}`. Mantella's updates to it no longer reach you.
+- **Default** puts Mantella's text back, and the updates reach you again.
+- It can't be renamed or deleted, since the built-in prompts need it. To make your own copy, type a new **Section name** and click **Save**.
+- In your own conversation prompts, put `{reply_format}` where you want these instructions. When you turn on **Audio tags** or **Directions**, the settings page names each conversation prompt in use that says nothing about voice tags. If one is still in use during a conversation, the log says so once.
+
+**Broken variables block the request.** If an active profile or a Prompts tab prompt uses `{some_section}` that no longer exists (renamed or deleted), or a section expands to a variable that prompt type does not allow, Mantella **refuses that LLM call** and logs `Refusing LLM call. Broken prompt variable '{...}'.` instead of sending a half-filled prompt. Saving such a profile or Prompts tab prompt is rejected in the UI too. The **Variables** section under the prompt type lists the built-in variables and your shared sections for the selected prompt type.
 
 **Quick start**
 
-1. Open the **Prompt Profiles** tab.
+1. Open the **Prompts** tab.
 2. Under **Shared sections**, type a **Section name** (for example `roleplay_section`) and the **Section text**, then click **Save**.
 3. In the prompt editor above, put `{roleplay_section}` where the text should go, and **Save** the profile.
 4. Set that profile as **Active profile**.
@@ -1183,8 +1207,8 @@ Edit the section once and every active profile that uses it sends the new text o
 
 **Notes**
 
-- Renaming or deleting a section does not update the profiles that use it. Those profiles stop working until you fix the variable name — check the log if an NPC suddenly stops replying.
-- Saving a section updates every active profile that uses it right away (with [Hot Swap](#hot-swap) on, from the next request).
+- Renaming or deleting a section does not update the prompts that use it, on the Prompts tab or in profiles. Those prompts stop working until you fix the variable name — check the log if an NPC suddenly stops replying.
+- Saving a section updates every prompt that uses it right away (with [Hot Swap](#hot-swap) on, from the next request).
 - A section can hold conditional blocks (see below). They are checked with the prompt the section is put into.
 
 ### Conditional blocks
@@ -1208,6 +1232,7 @@ Only the text for the situation at hand is sent. In Shout, the LLM reads the fir
 - **Tags:** `{if ...}`, `{else if ...}`, `{else}` and `{end if}`. Blocks can be inside other blocks.
 - **Combining:** `not`, `and` and `or`, for example `{if shout or say_to_room}` or `{if not director}`.
 - **Lines:** a tag on a line of its own takes that whole line with it, and so do the lines of a part that is left out, so no empty gaps are left. A tag can also sit inside a line: `You are in {location}{if shout}, where people can hear you{end if}.`
+- **Notes:** `{note: what this part does}` explains a part of the prompt to whoever reads it. The AI never gets it. A note on a line of its own takes that whole line with it. Keep a note on one line, with no curly brackets inside. Notes work wherever model conditions do. Mantella's `reply_format` section uses them to explain each of its parts.
 - **Where they work:** the conditions below work only in the prompts listed with them. Model conditions (below) work in every prompt that goes to an AI model. Both work in the Prompts tab and in prompt profiles.
 
 **Which prompts take conditions**
@@ -1215,14 +1240,14 @@ Only the text for the situation at hand is sent. In Shout, the LLM reads the fir
 | Prompt | Conditions |
 |---|---|
 | Skyrim Game Master Prompt | `director`, `shout`, `say_to_room`, `npc_event` |
-| Skyrim Game Master NPC Prompt | `director`, `shout`, `npc_event`, `audio_tags`, `moods`, `directions`, `word_styles` |
+| Skyrim Game Master NPC Prompt | `director`, `shout`, `npc_event`, `audio_tags`, `moods`, `directions`, `word_styles`, `turn_thoughts`, `radiant` |
 | Skyrim Talk/Nearby/Random Event Generator Prompt | `talk_event`, `nearby_event`, `random_event`, `director` |
 | Skyrim Game Master Decision Instructions | `after_event` |
 | Skyrim Game Master Decision Player Criteria | `after_event` |
 | Skyrim Decision Nearby Criteria | `shout`, `say_to_room`, `npc_event` |
 | Skyrim Say To Room Decision Nobody Criteria | `director` |
 | Memory Prompt | `director` |
-| Skyrim Prompt, Skyrim Multi-NPC Prompt, Skyrim Multi-NPC Director Prompt, Skyrim NPC Initiative Prompt, Skyrim Radiant Conversation Prompt (deprecated) | `audio_tags`, `moods`, `directions`, `word_styles` |
+| Skyrim Prompt, Skyrim Multi-NPC Prompt, Skyrim Multi-NPC Director Prompt, Skyrim NPC Initiative Prompt, Skyrim Radiant Conversation Prompt (deprecated) | `audio_tags`, `moods`, `directions`, `word_styles`, `turn_thoughts`, `director`, `npc_event`, `radiant` |
 
 The first six used to be 18 separate prompts: the Director, Shout, Say To Room and NPC Event versions of the Game Master and Game Master NPC prompts, the Conversation, Nearby and Random Event Generator prompts (now the Talk/Nearby/Random Event Generator Prompt, not to be confused with the NPC Event Generator Prompt, which writes the scenes of NPC Events), the Decision Event Instructions and Event Player Criteria, and the Shout and NPC Event Decision Nearby Criteria. The built-in text of each situation is exactly what the old prompt said.
 
@@ -1242,6 +1267,9 @@ The first six used to be 18 separate prompts: the Director, Shout, Say To Room a
 | An NPC in the conversation speaks with HeyGen, Boson AI or Iodine, and that service's **Audio tags** is on. `{voice_moods}` lists the moods, such as `[angry]` or `[scared]` | `moods` (the prompts NPCs reply with), always together with `audio_tags` |
 | An NPC in the conversation speaks with Inworld's TTS-2 model, with Qwen while your **Language** is English, or with Iodine, and that service's **Directions** is on | `directions` (the prompts NPCs reply with) |
 | An NPC in the conversation speaks with Iodine, and its **Audio tags** is on. `{voice_styles}` lists the styles, such as `[whisper]` | `word_styles` (the prompts NPCs reply with), always together with `audio_tags` |
+| **Turn Thoughts** is on (**Large Language Model** tab → **Thoughts and Reflections**) | `turn_thoughts` (the prompts NPCs reply with) |
+| Two NPCs talk among themselves, without you (a radiant conversation) | `radiant` (the prompts NPCs reply with; only ever true in the Radiant Conversation Prompt) |
+| The Multi-NPC Director Prompt is used: you direct a group conversation with Game Master Mode off | `director` (also true there) |
 
 - `shout`, `say_to_room` and `npc_event` are never true at the same time. Saying something to the room is never also `shout`.
 - Once someone answers what you said to the room, it is `shout`. Once you join an NPC Event, it is `shout` too.
@@ -1267,13 +1295,13 @@ Never write out your reasoning.
 - They combine with `not`, `and`, `or` and the other conditions: `{if shout and not model has deepseek}`.
 - The model checked is the one the prompt is actually sent to: the model set for that prompt, an NPC's own model, a model from a profile, or the **Fallback model** when it takes over.
 
-**Preview.** Under every prompt that goes to an AI model, in the Prompts tab and in the Prompt Profiles editor, **Preview** shows the text that is sent. For the prompts above, pick the situation in **Show as**. Type a model's name in **Model** to see what that model gets, or leave it empty to see every model's text. Variables are left as `{name}`, since there is no conversation to fill them from. In the profile editor, shared sections are filled in.
+**Preview.** Under every prompt that goes to an AI model, in the Prompts tab and in the Prompt Profiles editor, **Preview** shows the text that is sent, as it is with your settings each time you open it. For the prompts above, pick the situation in **Show as**. It starts on **Your current settings**: the text as it is sent with your settings as they are now, Director Mode and your TTS Service with its Audio tags and Directions. The NPC's own voice service from their bio isn't counted, and for prompts that only change with what happens in the game (an event, a shout) you pick the situation yourself. **Model** starts on **Your current model**, the model this prompt goes to with your settings now, and names it. Pick **Every model** to see every model's text, or type a model's name to see what that model gets. A prompt for NPCs in a group (Director Mode, Game Master Mode) also goes to the Single NPC Model when only one NPC takes part; the preview shows the Multi-NPC Model for it. Random model picks and an NPC's own model from their bio aren't counted. Variables are left as `{name}`, since there is no conversation to fill them from. Shared sections are filled in.
 
 **Broken blocks block the request.** A missing `{end if}`, an `{else}` with no `{if}`, or a condition the prompt doesn't know is rejected when you save, with a message that says what is wrong. So is a tag that is almost right, like `{endif}`, `{elif shout}` or `{If shout}`: the message says how to write it. Tags are lower case. A shared section can't be named `else`, `if`, `end`, `endif`, `elif`, `elseif` or `fi`, since it would be read as a tag. If one reaches a conversation anyway, Mantella refuses the LLM call and logs `Refusing LLM call. The prompt's conditional blocks are broken: ...`.
 
 **Colours.** The prompt text boxes (the Prompts tab, a profile's prompt text and a shared section's text) colour what you type, like a code editor:
 - `{if …}`, `{else if …}`, `{else}` and `{end if}` stand out as tags, with the condition names and `and` / `or` / `not` in their own colours.
-- Variables like `{name}` and shared sections like `{content_rules}` each have their own colour.
+- Variables like `{name}` and shared sections like `{content_rules}` each have their own colour. Notes like `{note: ...}` are grey.
 - The lines inside a block get a tinted band and a bar on the left, a different colour for each level of nesting, so you can see where a block starts and ends.
 - A mistake is underlined in red as you type: a typo like `{endif}`, a condition this prompt doesn't know (like `{if after_event}` in the Game Master Prompt), an `{else}` with no `{if}`, an `{if}` with no `{end if}`, a model condition without `has` or `is`, or any tag in **Speech-to-Text Names**. The message under the box says what is wrong. A shared section can go into any prompt, so in its text box every condition is accepted; it is checked in the prompt that uses it.
 - With the cursor on a tag, its whole block lights up: the `{if}`, its `{else if}` and `{else}`, and its `{end if}`.
@@ -1904,7 +1932,7 @@ The dedicated model is used everywhere reflections are generated: at conversatio
 
 ## Turn Thoughts
 
-> **⚠️ Turn thoughts need a custom prompt.** There is no on/off toggle. The NPC only writes turn thoughts if the conversation prompt tells it to, so you have to add the instructions yourself (see **Quick start** below). Only the default **Skyrim Game Master NPC Prompt** (in every situation: group, Director Mode, Shout and NPC Events) and **Skyrim NPC Initiative Prompt** already include them.
+> **Turn thoughts are on by default.** Every built-in conversation prompt asks for them through Mantella's [`reply_format` shared section](#shared-sections): one-on-one, multi-NPC, Director, radiant, Game Master and NPC Initiative conversations. Turn them off with **Turn Thoughts** (**Large Language Model** tab → **Thoughts and Reflections**). A conversation prompt of your own needs `{reply_format}` in it (see **Quick start** below).
 
 ### What it does
 
@@ -2003,44 +2031,31 @@ Ysolda: Come on, let's keep moving.
 
 **Thoughts and the sentence cap**
 
-> **⭐ Recommended: turn on Read Turn Thoughts After Sentence Cap** (**Large Language Model** tab → **Thoughts and Reflections**). With it off, any reply that hits the sentence cap loses its thought.
+> **Read Turn Thoughts After Sentence Cap** (**Large Language Model** tab → **Thoughts and Reflections**) is on by default, so the sentence cap doesn't cut thoughts off. If you had Mantella before, your config.ini keeps your old value: check that it is on. With it off, any reply that hits the sentence cap loses its thought.
 
 Thoughts come **after** the spoken lines, so **Max Sentences per Response** can cut the reply off before the thought is written. **Read Turn Thoughts After Sentence Cap** decides what happens:
 
 
 | Setting           | Behavior                                                                                                                                             |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Off** (default) | Thoughts count as sentences. When the cap is reached, the rest of the reply is thrown away and generation stops, so a thought after the cap is lost. |
-| **On** (recommended) | Thoughts do not count. Spoken lines past the cap are dropped, but generation keeps going so the thought at the end is still saved.                   |
+| **Off** | Thoughts count as sentences. When the cap is reached, the rest of the reply is thrown away and generation stops, so a thought after the cap is lost. |
+| **On** (default) | Thoughts do not count. Spoken lines past the cap are dropped, but generation keeps going so the thought at the end is still saved.                   |
 
 
 [Drop Last Sentences](#drop-last-sentences) never counts or drops thoughts.
 
 ### Where to find it
 
-**Prompts** tab — the conversation prompt has to ask for them (see the note above).
+**Large Language Model** tab → **Thoughts and Reflections** → **Turn Thoughts** (on or off). While it is on, **Read Turn Thoughts After Sentence Cap**, **Include Turn Thoughts for Game Master** and **Turn Thoughts to Keep** show under it.
 
-**Large Language Model** tab → **Thoughts and Reflections** → **Turn Thoughts to Keep** and **Read Turn Thoughts After Sentence Cap**.
+**Prompts** tab → **Shared sections** → `reply_format`: the instructions the AI gets.
 
 **Conversation** tab — turn thoughts show up as **💭 Thought** rows.
 
 ### Quick start
 
-1. Add the instructions below to the prompt for the kind of chat you want thoughts in (or to a [prompt profile](#prompt-profiles)). The same instructions work for both kinds:
-   - **One-on-one chats:** **Skyrim Prompt**
-   - **Multi-NPC chats:** **Skyrim Multi-NPC Prompt** (or **Skyrim Multi-NPC Director Prompt** if you use [Multi Conversation Director Mode](#multi-conversation-director-mode))
-
-```
-- At the very END of the response, after ALL spoken lines and actions are finished, you MUST add one unspoken private thought per NPC who spoke
-- Never place thoughts before or between dialogue lines.
-- Format the private thought using: <<thought Full Name>> <<action next turn Full Name>>
-  - Must be a few short sentences written strictly in the first person ("I", "my", "me").
-  - Must express the NPC's internal reaction/feelings to what just happened, and what impactful actions they will immediately take, or what new topics they will bring up in the next turn.
-```
-
-   In the multi-NPC prompt, also paste the [multi-NPC example](#turn-thoughts) above as a response format example, so the LLM puts every NPC's thought at the end. Swap `<<action next turn Full Name>>` for [your own tags](#turn-thoughts) if you want to track something else.
-
-2. **Recommended:** **Large Language Model** tab → **Thoughts and Reflections** → turn on **Read Turn Thoughts After Sentence Cap**, so the sentence cap does not cut off the thoughts.
+1. **Large Language Model** tab → **Thoughts and Reflections**: check that **Turn Thoughts** and **Read Turn Thoughts After Sentence Cap** are on (both are, by default).
+2. Using your own conversation prompt (on the Prompts tab or in a [prompt profile](#prompt-profiles))? Put `{reply_format}` in it. The built-in prompts already have it. To change the thought instructions, for example to swap `<<action next turn Full Name>>` for [your own tags](#turn-thoughts), edit `reply_format` under **Shared sections**.
 3. Talk to the NPC. The thought is not spoken.
 4. Open **Conversation** → **Reload**. The thought shows as a **💭 Thought** row under the reply.
 5. On the next turn, check the prompt log: the last reply ends with the `<<thought ...>>` line.
@@ -2048,6 +2063,7 @@ Thoughts come **after** the spoken lines, so **Max Sentences per Response** can 
 **Notes**
 
 - If you hear `thought` spoken aloud, the LLM probably misspelled the marker. Check the reply in the log.
+- With **Turn Thoughts** off, the AI isn't asked for thoughts. Thoughts already in the conversation stay in it.
 - **Turn Thoughts to Keep** only changes live chat requests. Summaries, private thoughts, and personal reflections are not affected.
 - With [Hot Swap](#hot-swap) on, a new **Turn Thoughts to Keep** value applies on the next request.
 
@@ -3582,7 +3598,7 @@ The handshake is only sent with **After system prompt**.
 **Notes**
 
 - It does not guarantee anything. A model or provider with hard filters may still refuse.
-- These prompts do not support variables such as `{name}`. With an active prompt profile, [shared sections](#shared-sections) that contain no variables can be used.
+- These prompts do not support variables such as `{name}`. [Shared sections](#shared-sections) that contain no variables can be used.
 
 ## LLM Response Timeout
 
@@ -3820,7 +3836,7 @@ ElevenLabs, Inworld, HeyGen, Qwen, Boson AI and Iodine all work the same way:
 - With a switch on, the AI may write them in square brackets, such as `[laugh]`, `[angry]` or `[say angrily]`. A mood or direction lasts one sentence. With Iodine, a style covers only the words it wraps: `[whisper]just between us[/whisper]`.
 - They never show in subtitles, never go into what NPCs remember, and never reach another service: in a group, an NPC on Pocket TTS just says the words.
 - While a switch is on, square brackets in a reply aren't narration any more; stars and round brackets still are.
-- This comes with Mantella's default prompts. If you changed a prompt, reset it to default, or copy in the Audio tags and Directions parts.
+- The AI learns about them from Mantella's [`reply_format` shared section](#shared-sections), which every built-in conversation prompt uses. A conversation prompt you wrote yourself needs `{reply_format}` in it. When you turn a switch on, the settings page names each prompt in use that doesn't have it.
 
 ### Your own voice programs
 
@@ -3846,7 +3862,9 @@ Setups are saved in `Documents\My Games\Mantella\voice_setups.json`, so you can 
 Voice programs often say Skyrim's names wrong. List a word and how to say it (Dovahkiin → Doh-vah-keen), and every NPC says it right from the next line. Subtitles and what NPCs remember keep the normal spelling.
 
 - **Text-to-Speech** tab → **Fix Pronunciation**: try a word, hear it, and press **Add to my list**.
-- Your list is `my_words.csv` in `Documents\My Games\Mantella\pronunciation\`. It's never touched by updates and wins over Mantella's own list (`mantella_words.csv`). Any other list you drop in that folder (say, for a mod's names) is read too.
+- Your list is `my_words.csv` in `Documents\My Games\Mantella\pronunciation\`. Any other list you drop in that folder is read too. Mantella never changes your lists, except adding the words you add with the button.
+- Mods can ship lists for their own names in `SKSE\Plugins\MantellaSoftware\data\pronunciation\`, next to Mantella's own list (`mantella_words.csv`). Don't edit those: updates replace them.
+- Mantella's list is used first, then mods' lists, then yours. If two lists say the same word differently, yours wins.
 - An entry can be for one service or language only.
 - Inworld and HeyGen also take sound symbols (`/ˈdoʊvɑːkiːn/`); HeyGen only for cloned voices on Turbo. The others use the spelling.
 

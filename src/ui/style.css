@@ -381,6 +381,16 @@
     margin-top: var(--size-4) !important;
 }
 
+/* Prompts tab: the switch between the prompt profiles and the deprecated layout, in the top right corner */
+.prompts-layout-switch {
+    justify-content: flex-end !important;
+}
+.prompts-layout-switch > * {
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+}
+
 /* Tag Editor: the tag list without its own label, and a small Reload files button beside it */
 .tag-editor-picker {
     align-items: center !important;
@@ -514,6 +524,7 @@
 .ph-operator { color: #0369a1; }
 .ph-variable { color: #1d4ed8; }
 .ph-section { color: #15803d; }
+.ph-note { color: #6b7280; }
 .ph-error, .ph-unknown { text-decoration: underline wavy #dc2626; text-decoration-skip-ink: none; }
 .ph-error { background: rgba(220, 38, 38, 0.15); }
 .ph-match { background: rgba(234, 179, 8, 0.35); box-shadow: 0 0 0 1px #ca8a04; }
@@ -529,6 +540,7 @@
 .dark .ph-operator { color: #89ddff; }
 .dark .ph-variable { color: #82aaff; }
 .dark .ph-section { color: #c3e88d; }
+.dark .ph-note { color: #8b93a7; }
 .dark .ph-error, .dark .ph-unknown { text-decoration-color: #ff5370; }
 .dark .ph-error { background: rgba(255, 83, 112, 0.22); }
 .dark .ph-match { background: rgba(255, 203, 107, 0.3); box-shadow: 0 0 0 1px #ffcb6b; }

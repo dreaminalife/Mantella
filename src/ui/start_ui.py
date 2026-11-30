@@ -20,6 +20,7 @@ from src.ui.tab_reorder import (
     BIO_EDITOR_TAB,
     DOCUMENTATION_TAB,
     LIVE_CONVERSATION_TAB,
+    PROMPTS_TAB,
     TAB_REORDER_JS,
     TAG_EDITOR_TAB,
     default_tab_names,
@@ -32,6 +33,7 @@ from src.games import new_npc_bios
 from src.ui import bio_new_npc
 from src.ui import bio_override_file
 from src.ui.prompt_highlight import PROMPT_HIGHLIGHT_JS
+from src.ui.prompt_preview_js import PROMPT_PREVIEW_JS
 from src.ui.conversation_table import DELETE_BUTTON_ELEM_ID, HEADERS, TABLE_JS, TABLE_ELEM_ID, apply_rows_to_json, delete_selected_rows, json_to_rows
 from src.ui.bio_editor_memory_files import (
     conversations_base_dir,
@@ -60,7 +62,7 @@ class StartUI(routeable):
         self.__constructor = SettingsUIConstructor(config)
 
     def create_main_block(self) -> gr.Blocks:
-        with gr.Blocks(title="Mantella", fill_height=True, analytics_enabled=False, theme= self.__get_theme(), css=self.__load_css(), js="() => {\n" + TAB_REORDER_JS + TABLE_JS + PROMPT_HIGHLIGHT_JS + "\n}", head="<script>" + TAB_REORDER_JS + TABLE_JS + PROMPT_HIGHLIGHT_JS + "</script>") as main_block:
+        with gr.Blocks(title="Mantella", fill_height=True, analytics_enabled=False, theme= self.__get_theme(), css=self.__load_css(), js="() => {\n" + TAB_REORDER_JS + TABLE_JS + PROMPT_HIGHLIGHT_JS + PROMPT_PREVIEW_JS + "\n}", head="<script>" + TAB_REORDER_JS + TABLE_JS + PROMPT_HIGHLIGHT_JS + PROMPT_PREVIEW_JS + "</script>") as main_block:
             # with gr.Tab("Settings") as tabs:
             self.__generate_tabs()
             # with gr.Tab("Chat with NPCs", interactive=False):
@@ -97,6 +99,9 @@ class StartUI(routeable):
                     build_tag_editor_page(self._config)
                 elif name == DOCUMENTATION_TAB:
                     self.__generate_documentation_page()
+                elif name == PROMPTS_TAB and name in groups_by_name:
+                    profiles = next(group for group in self._config.definitions.base_groups if getattr(group, "page", None) == PROMPTS_TAB)
+                    self.__constructor.render_prompts_page(groups_by_name[name], profiles)
                 else:
                     group = groups_by_name.get(name)
                     if group is not None:

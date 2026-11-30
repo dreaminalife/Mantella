@@ -40,7 +40,7 @@ def test_variables_in_every_branch_are_checked(tmp_path):
     (GAME_MASTER, "{if shout}\nA", "{if shout} has no matching {end if}."),
     (GAME_MASTER, "{if talk_event}A{end if}", "'talk_event' is not a condition this prompt knows. Use one of: director, npc_event, say_to_room, shout."),
     (NPC, "{if say_to_room}A{end if}", "'say_to_room' is never true in this prompt: whoever answers has joined the conversation"),
-    ("skyrim_prompt", "{if shout}A{end if}", "'shout' is not a condition this prompt knows. Use one of: audio_tags, directions, moods, word_styles."),
+    ("skyrim_prompt", "{if shout}A{end if}", "'shout' is not a condition this prompt knows. Use one of: audio_tags, directions, director, moods, npc_event, radiant, turn_thoughts, word_styles."),
     ("resummarize_prompt", "{if after_event}A{end if}", "'after_event' is not a condition this prompt knows. This prompt only takes model conditions"),
     ("stt_names_prompt", "{if model has claude}A{end if}", "Conditional blocks like {if ...} don't work here: this text goes to speech-to-text"),
 ])
@@ -106,7 +106,8 @@ def test_the_editor_explains_the_conditions_of_each_merged_prompt():
         about = PromptProfileManager.about_markdown(prompt_type)
         assert "**Conditional blocks:**" in about, prompt_type
         for condition in conditions:
-            assert f"- `{condition}`:" in about, (prompt_type, condition)
+            explained = f"- `{condition}`:" in about
+            assert explained != (condition in PromptDefinitions.NEVER_TRUE.get(prompt_type, ())), (prompt_type, condition) # Those only reply_format needs
     assert "**Conditional blocks:**" not in PromptProfileManager.about_markdown("resummarize_prompt")
 
 
@@ -180,6 +181,29 @@ def test_the_preview_shows_the_text_one_model_gets(tmp_path):
     text = "{if shout}\nS\n{else}\nG\n{end if}\n{if model has claude}\nC\n{end if}"
     assert profiles.preview_text(GAME_MASTER, text, "Shout", model="claude") == "S\nC"
     assert profiles.preview_text(GAME_MASTER, text, "Shout") == "S\n{if model has claude}\nC\n{end if}"
+
+
+CURRENT = PromptProfileManager.CURRENT_SETTINGS_LABEL
+
+
+def test_the_preview_opens_on_your_current_settings_where_the_settings_change_the_prompt():
+    for prompt_type in ("skyrim_prompt", GAME_MASTER, NPC, "skyrim_shout_decision_nobody_criteria", "memory_prompt"):
+        assert PromptProfileManager.preview_situation_labels(prompt_type)[0] == CURRENT, prompt_type
+    # Not where the settings change nothing, or where every situation is something that happens in the game (an event)
+    for prompt_type in ("skyrim_game_master_decision_instructions", "skyrim_shout_decision_nearby_criteria",
+                        "skyrim_conversation_event_generator_prompt", "resummarize_prompt"):
+        assert CURRENT not in PromptProfileManager.preview_situation_labels(prompt_type), prompt_type
+
+
+def test_your_current_settings_shows_the_branches_the_settings_make_true(tmp_path):
+    profiles = manager(tmp_path)
+    text = "{if director}\nD\n{else}\nP\n{end if}\n{if shout}\nS\n{else}\nG\n{end if}"
+    assert profiles.preview_text(GAME_MASTER, text, CURRENT, current=frozenset({"director"})) == "D\nG"
+    assert profiles.preview_text(GAME_MASTER, text, CURRENT) == "P\nG"
+    tags = "{if audio_tags}\nSounds\n{end if}\n{if directions}\nDirections\n{end if}\nEnd"
+    assert profiles.preview_text("skyrim_prompt", tags, CURRENT, current=frozenset({"audio_tags", "director"})) == "Sounds\nEnd"
+    # A condition the prompt doesn't know is left out, not shown as a problem
+    assert profiles.preview_text(GAME_MASTER, "{if director}\nD\n{end if}", CURRENT, current=frozenset({"audio_tags", "director"})) == "D"
 
 
 def test_every_prompt_sent_to_an_ai_model_has_a_preview_and_explains_the_model_conditions():

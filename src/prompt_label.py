@@ -21,13 +21,18 @@ class LabeledPrompt(str):
 
 
 _display_names: dict[str, str] | None = None
+FROM_PROMPTS_TAB = "from the deprecated Prompts tab" # For a prompt that has prompt profiles, none of which is active
 
-def prompt_display_name(prompt_type: str) -> str:
-    """The prompt's name as the Prompts tab shows it"""
+def _known_types() -> dict[str, str]:
+    """The prompts that have prompt profiles, with their names as the Prompts tab shows them"""
     global _display_names
     if _display_names is None:
         _display_names = {identifier: name for identifier, name, _allowed in PromptDefinitions.get_prompt_profile_types()}
-    return _display_names.get(prompt_type, prompt_type)
+    return _display_names
+
+def prompt_display_name(prompt_type: str) -> str:
+    """The prompt's name as the Prompts tab shows it"""
+    return _known_types().get(prompt_type, prompt_type)
 
 
 def describe_prompt(manager: "PromptProfileManager | None", prompt_type: str, conditions: Iterable[str] | None = None, speaker: str = "") -> str:
@@ -42,6 +47,8 @@ def describe_prompt(manager: "PromptProfileManager | None", prompt_type: str, co
     profile = manager.get_active_name(prompt_type) if manager else None
     if isinstance(profile, str) and profile:
         parts.append(f'profile "{profile}"')
+    elif manager is not None and prompt_type in _known_types(): # No profile active: the text of the deprecated Prompts tab is used
+        parts.append(FROM_PROMPTS_TAB)
     if speaker:
         parts.append(f"for {speaker}")
     true_conditions = set(conditions or ())
