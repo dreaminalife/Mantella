@@ -1,7 +1,7 @@
 """The voices an online service cloned on the player's account, remembered so each clip is uploaded once.
 
-voice_clips/online_voices/<service>.json holds, by voice (a voice type's or an NPC's key), the voice's ID on the service and the hash
-of the clips it was cloned from. It also holds a fingerprint of the key:
+voice_clips/online_voices/<service>.json holds, by voice (a voice type's or an NPC's key), the voice's ID on the service, the hash
+of the clips it was cloned from and when an NPC last spoke in it (once per conversation). It also holds a fingerprint of the key:
 voices cloned with another key belong to another account, so they are forgotten when the key changes.
 """
 from __future__ import annotations
@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from typing import Any, Callable
 
 from src.tts.voice_folders import voice_clips_folder
@@ -43,8 +44,25 @@ class ClonedVoices:
     def set(self, key: str, voice_id: str, clip: str) -> None:
         with self.__lock:
             data = self.__read()
-            data["voices"][key] = {"voice_id": voice_id, "clip": clip}
+            data["voices"][key] = {"voice_id": voice_id, "clip": clip, "used": time.time()} # a voice is cloned for a line about to be spoken
             self.__write(data)
+
+    def mark_used(self, key: str) -> None:
+        """An NPC spoke in this voice, saved once per conversation: when the plan is full, the voice used longest ago makes room"""
+        with self.__lock:
+            data = self.__read()
+            voice = data["voices"].get(key)
+            if voice is not None:
+                voice["used"] = time.time()
+                self.__write(data)
+
+    def used_longest_ago(self, keep: set[str]) -> str | None:
+        """The voice, other than those in *keep*, that NPCs spoke in longest ago. A voice with no time saved (cloned by an older
+        Mantella) counts as the oldest, the earliest cloned first"""
+        with self.__lock:
+            voices = self.__read()["voices"]
+        found = [(v.get("used", 0), i, k) for i, (k, v) in enumerate(voices.items()) if k not in keep]
+        return min(found)[2] if found else None
 
     def pop(self, key: str) -> dict[str, str] | None:
         with self.__lock:
@@ -121,7 +139,7 @@ class VoiceKeeper:
     """What the Voice Clips page's buttons do to the voices one online service keeps. Deleting on the service happens in the background,
     so the page never waits for the internet. *delete(api_key, voice_id)* deletes one voice on the service"""
 
-    def __init__(self, service_name: str, key_file: str, delete: Callable[[str, str], None]) -> None:
+    def __init__(self, service_name: str, key_file: str, delete: Callable[[str, str], Any]) -> None:
         self.service_name = service_name
         self.key_file = key_file
         self.__delete = delete

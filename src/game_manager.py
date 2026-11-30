@@ -682,6 +682,8 @@ class GameStateManager:
         if self.__talk.is_stopping: # The game ended it after sending this request
             return {comm_consts.KEY_REPLYTYPE: comm_consts.KEY_REPLYTYPE_ENDCONVERSATION}
 
+        self.__talk.mark_playback_started()
+
         # comm_consts.KEY_INPUTTYPE is passed when the mic settings have been changed in the MCM since beginning the conversation
         # If this happens, switch the STT settings to match the new input type
         if input_json.__contains__(comm_consts.KEY_INPUTTYPE):

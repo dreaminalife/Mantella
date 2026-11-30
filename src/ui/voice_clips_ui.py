@@ -24,7 +24,7 @@ from src.tts.online_voices import cloned_voices
 from src.tts.voice_style import (BOSON_EXPRESSIVENESS, HEYGEN_EXPRESSIVENESS, HEYGEN_SIMILARITY, INWORLD_DELIVERY, IODINE_TEMPERATURE,
                                  SPEED_DEFAULT, SPEED_HIGH, SPEED_LABEL, SPEED_LOW, STYLE_SETTINGS, ServiceStyle, StyleSetting, style_for)
 from src.voice_clips.clip_store import (CANDIDATES, MOST_CHOSEN, NPCS, NPCS_SEEN_FILE, VOICE_TYPES, ClipInfo,
-                                        ClipStore, clip_seconds, lines_within, shared_clip_store)
+                                        ClipStore, clip_seconds, lines_within, seconds_left, shared_clip_store)
 from src.voice_clips.picks import KEEP_MINE, TAKE_THEIRS, export_picks, import_picks
 from src.voice_clips.preparing import preparation_for
 from src.voice_clips.requests import LINES_TO_HEAR, MOST_MORE, clip_requests_for
@@ -371,7 +371,10 @@ def render_voice_clips_editor(config: ConfigLoader, chat_manager_getter: Callabl
 
         # Cloned from
         if several:
-            head = f"**Cloned from** · {total:.0f} s of speech ({view.name} takes up to {how_long(view.clip_seconds)})"
+            room = math.floor(seconds_left([clip_seconds(p) for p in used], view.clip_seconds))
+            space = f"room for {room} s more" if room >= 1 else "full"
+            head = (f"**Cloned from** · {total:.0f} s of speech · {space} "
+                    f"({view.name} takes up to {how_long(view.clip_seconds)}, pauses included)")
             if view.fill_seconds and total < view.fill_seconds:
                 head += f" · best with {view.fill_seconds:.0f} s or more"
         else:
@@ -392,7 +395,7 @@ def render_voice_clips_editor(config: ConfigLoader, chat_manager_getter: Callabl
                 cloned_updates += [gr.update(visible=False), gr.update(), gr.update()]
 
         # Other clips
-        full = False
+        any_fits = False
         other_updates = []
         other_paths = []
         for i in range(OTHER_ROWS):
@@ -402,7 +405,7 @@ def render_voice_clips_editor(config: ConfigLoader, chat_manager_getter: Callabl
                 tag = f"used by {used_by[os.path.abspath(path)]}" if os.path.abspath(path) in used_by else ""
                 if several:
                     fits = still_fits(view, used, path)
-                    full = full or not fits
+                    any_fits = any_fits or fits
                     button = gr.update(visible=True, interactive=fits, value="Add")
                 else:
                     button = gr.update(visible=True, interactive=True, value="Use this one")
@@ -415,7 +418,7 @@ def render_voice_clips_editor(config: ConfigLoader, chat_manager_getter: Callabl
         elif not rest:
             other_head += (" · there are no other clips for this voice" if requests.no_more_lines(kind, key)
                            else " · none yet. Press **Find more clips**.")
-        elif full:
+        if several and other_paths and not any_fits:
             other_head += f" · {view.name} is full: take one out to add another"
         if len(rest) > OTHER_ROWS:
             other_head += f" · the first {OTHER_ROWS} of {len(rest)}"

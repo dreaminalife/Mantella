@@ -147,7 +147,10 @@ class FakeServices:
                 self.send(404, {})
 
             def do_DELETE(self):
-                server.deleted.append(self.path.rsplit("/", 1)[-1])
+                voice_id = self.path.rsplit("/", 1)[-1]
+                if voice_id in server.gone:
+                    return self.send(404, {"error": {"code": "voice_not_found", "message": "not found"}})
+                server.deleted.append(voice_id)
                 self.send(200, {})
 
             def do_GET(self):
@@ -294,6 +297,60 @@ def test_a_refused_clone_uses_built_in_voices_and_says_why(monkeypatch, voice_co
     service.voice_into("Hello.", chosen, str(tmp_path / "one.wav")) # no failure: a built-in voice speaks
     assert "won't clone another voice" in service.why_not and not service.can_copy_voices
     assert fake.spoken[-1][0] == service.built_in_voice(1)
+
+
+FULL_HEYGEN = (403, {"error": {"code": "resource_limit_reached", "message": "You've used 2 of 2 voice clones included with a free account. "
+                                                                           "Upgrade to a paid plan to create more"}})
+
+
+def heygen_full_workspace(monkeypatch, voice_config, tmp_path, fake):
+    """HeyGen with malenord (h1) and femalenord (h2) on the workspace, then a new conversation in which malenord speaks"""
+    monkeypatch.setattr(HeyGen, "_voice_limits", {})
+    service = make(monkeypatch, voice_config, HeyGen)
+    voices = {key: VoicePick(VOICE_TYPE_CLIP, key, clip(tmp_path, f"{key}.wav")) for key in ("malenord", "femalenord", "maleorc")}
+    service.voice_into("Hello.", voices["malenord"], str(tmp_path / "one.wav"))
+    service.voice_into("Hello.", voices["femalenord"], str(tmp_path / "two.wav"))
+    service.conversation_ended()
+    service.voice_into("Hello.", voices["malenord"], str(tmp_path / "three.wav"))
+    return service, voices
+
+
+def test_a_full_heygen_workspace_makes_room_with_the_voice_spoken_in_longest_ago(monkeypatch, voice_config, tmp_path, fake):
+    service, voices = heygen_full_workspace(monkeypatch, voice_config, tmp_path, fake)
+    fake.refuse = FULL_HEYGEN
+    real_delete = HeyGen.delete_voice
+    def delete(cls, api_key, voice_id):
+        fake.refuse = None # a slot is free again
+        real_delete(api_key, voice_id)
+    monkeypatch.setattr(HeyGen, "delete_voice", classmethod(delete))
+    service.voice_into("Hello.", voices["maleorc"], str(tmp_path / "four.wav"))
+    assert fake.deleted == ["h2"] and fake.spoken[-1][0] == "h3" and service.can_copy_voices
+
+
+def test_heygen_deletes_nothing_when_its_workspace_isnt_full(monkeypatch, voice_config, tmp_path, fake):
+    """HeyGen named a limit of 3, and the workspace holds 2: the refusal is about something else"""
+    service, voices = heygen_full_workspace(monkeypatch, voice_config, tmp_path, fake)
+    fake.refuse = (403, {"error": {"code": "resource_limit_reached", "message": "You've used 3 of 3 voice clones"}})
+    with pytest.raises(VoiceServiceFailure):
+        service.voice_into("Hello.", voices["maleorc"], str(tmp_path / "four.wav"))
+    assert fake.deleted == [] and "won't clone another voice" in service.why_not
+
+
+@pytest.mark.parametrize("daily_message", [
+    "Daily voice clone limit of 20 reached",
+    "You've used 20 of 20 voice clones today",
+    "You've used 5 of 5 voice clones per day",
+])
+def test_heygen_daily_limit_after_a_full_workspace_deletes_nothing(monkeypatch, voice_config, tmp_path, fake, daily_message):
+    """Even after HeyGen named its 2-slot limit and the workspace holds 2 voices, a daily cap neither deletes a voice nor changes the slot limit"""
+    from src.tts.online_voices import key_fingerprint
+    service, voices = heygen_full_workspace(monkeypatch, voice_config, tmp_path, fake)
+    HeyGen._voice_limits[key_fingerprint("secret")] = 2 # learned from an earlier full-workspace refusal; 2 voices are on the workspace
+    fake.refuse = (403, {"error": {"code": "resource_limit_reached", "message": daily_message}})
+    with pytest.raises(VoiceServiceFailure):
+        service.voice_into("Hello.", voices["maleorc"], str(tmp_path / "four.wav"))
+    assert fake.deleted == [] and HeyGen._voice_limits[key_fingerprint("secret")] == 2
+    assert "20 voices a day" in service.why_not
 
 
 def test_check_my_key(monkeypatch, voice_config, fake):

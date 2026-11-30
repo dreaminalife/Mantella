@@ -82,10 +82,11 @@ class ElevenLabs(OnlineCloneService):
         return answer.json()["voice_id"]
 
     @classmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> None:
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
         answer = requests.delete(f"{cls.API_URL}/v1/voices/{voice_id}", headers={"xi-api-key": api_key}, timeout=30)
         if answer.status_code not in (200, 204, 404):
             raise RuntimeError(f"ElevenLabs answered {answer.status_code}: {_detail(answer)}")
+        return answer.status_code != 404
 
     def speak_with(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None = None) -> None:
         answer = requests.post(f"{type(self).API_URL}/v1/text-to-speech/{voice_id}", params={"output_format": "mp3_44100_128"},

@@ -132,7 +132,7 @@ def test_change_a_voice_shows_the_clips_the_tts_service_uses(tmp_path, monkeypat
     assert "1 new clip takes" in handlers["on_more"](voice, "Pocket TTS", 1)
 
 
-def test_add_is_offered_only_for_a_clip_the_service_really_takes(tmp_path):
+def test_add_is_offered_only_for_a_clip_the_service_really_takes(tmp_path, monkeypatch):
     """The gaps between the clips count, as when the voice is cloned: near the limit, a clip that fits without them doesn't"""
     import numpy as np
     import soundfile as sf
@@ -159,11 +159,18 @@ def test_add_is_offered_only_for_a_clip_the_service_really_takes(tmp_path):
     other, other_paths = out[4 + 3 * CLONED_ROWS:], out[-1]
     offered = {round(clip_seconds(path), 1): other[3 * i + 2]["interactive"] for i, path in enumerate(other_paths)}
     assert offered == {4.2: False, 3.0: True}
+    assert "· 24 s of speech · room for 3 s more (Inworld takes up to 30 s, pauses included)" in out[2] # 29.5 - 25.5 - a gap
+    assert "is full" not in out[3 + 3 * CLONED_ROWS] # the 3 s clip still fits
     long_path = next(p for p in other_paths if round(clip_seconds(p), 1) == 4.2)
     out = on_other(voice, "Inworld", [long_path]) # pressed anyway, from a list drawn before
     assert "full" in out[-3] and len(out[-2]) == 4
     out = on_other(voice, "Inworld", [next(p for p in other_paths if p != long_path)])
     assert "Added" in out[-3] and len(out[-2]) == 5 # added, and Inworld takes it
+    assert "· full (Inworld" in out[2] # 27 s and 4 gaps: 29 s
+    from src.voice_clips.requests import ClipRequests
+    monkeypatch.setattr(ClipRequests, "waiting_for_more", lambda self, kind, key: True) # Find more clips was pressed
+    other_head = handlers["show"](voice, "Inworld")[3 + 3 * CLONED_ROWS]
+    assert "new ones show up" in other_head and "Inworld is full: take one out to add another" in other_head
 
 
 def test_the_online_services_have_parts_of_their_own_and_never_show_the_key(tmp_path, monkeypatch):

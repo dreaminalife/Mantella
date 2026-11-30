@@ -285,13 +285,20 @@ Mantella starts with typing: during a conversation, press **H** to open the typi
 - **Open Text Prompt** opens the typing box. It's **H** until you change it.
 - **Open Conversation Wheel** shows everything you can do right now in one menu. Hold the key, point at an option and click. It has no key until you set one. Recommend the side keys on your mouse. **Don't skip this one:** it's how you start most of Mantella's features, like Shout and NPC Events.
 
-**Want to talk instead?** Set up speech-to-text first: it turns what you say into text, and takes a few extra steps. [Speech-to-Text Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#speech-to-text-services) shows how (see its **Quick start**). Then, in the same menu → **General**, turn on **Microphone → Enabled**. Set your microphone as the default in Windows (Settings → System → Sound → Input), and unplug or turn off other microphones, such as a webcam's, so Mantella hears the right one.
+**Want to talk instead?** You hold a key while you speak, and let go to send your line. Mantella only listens while the key is down, so it won't pick up you chatting with someone in your room. Set it up like this:
+
+1. **Pick a speech-to-text service.** It turns what you say into text. [Speech-to-Text Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#speech-to-text-services) shows how (see its **Quick start**).
+2. **Set your talk key.** On Mantella's settings page, open the **Speech-to-Text** tab. Under **Talking**, turn on **Enable PTT** (push-to-talk), then type your key in **PTT Hotkey**. It's **V** until you change it. A letter, a number, **F1** to **F12**, **SPACE**, **TAB**, **ENTER**, **SHIFT**, **CTRL**, **ALT** or an arrow key works; mouse buttons don't. Pick a key Skyrim doesn't use, because the game still reacts to it too.
+3. **Turn on the microphone.** In the game, in the same Mantella menu → **General**, turn on **Microphone → Enabled**.
+4. **Make sure Mantella hears the right microphone.** Set yours as the default in Windows (Settings → System → Sound → Input), and unplug or turn off other microphones, such as a webcam's.
+
+Rather have Mantella listen on its own whenever it's your turn? Leave **Enable PTT** off. It sends your line once you stop speaking.
 
 ## Step 6: Your first conversation
 
 1. Start Skyrim through SKSE and load a save. Check that the black Mantella window is open. The first time, wait until it shows **Pocket TTS: ready** (see Step 4 if there is an issue).
 2. Look at an NPC and press your **Start Conversation / Add NPC** key (see Step 5). The NPC turns to you, and the Mantella window shows the conversation starting.
-3. Press **H** and type what you say. With the microphone on, speak when you see **Listening...** at the top left.
+3. Press **H** and type what you say. With the microphone on, hold your **PTT Hotkey** (see Step 5) while you speak, and let go to send.
 4. The NPC answers out loud, with subtitles.
 5. To end, look away from everyone and press your **End Conversation / Remove NPC** key (see Step 5).
 

@@ -106,6 +106,7 @@ class Conversation:
         # self.__actions: list[Action] = actions
         self.last_sentence_audio_length = 0
         self.last_sentence_start_time = time.time()
+        self.__awaiting_playback_start: bool = False
         # Memory requests ignore summaries/thoughts/reflections written since this time, so
         # regenerating one mid-conversation does not feed earlier attempts back in.
         self.__conversation_start_ts: int = int(time.time())
@@ -466,6 +467,12 @@ class Conversation:
         else:
             return comm_consts.KEY_REPLYTYPE_PLAYERTALK, None
 
+    def mark_playback_started(self) -> None:
+        """Anchor the active voiceline timer when the game confirms it started speaking the last sent line."""
+        if self.__awaiting_playback_start:
+            self.last_sentence_start_time = time.time()
+            self.__awaiting_playback_start = False
+
     @utils.time_it
     def continue_conversation(self) -> tuple[str, Sentence | None]:
         """Main workhorse of the conversation. Decides what happens next based on the state of the conversation
@@ -550,6 +557,8 @@ class Conversation:
                 return comm_consts.KEY_REPLYTYPE_PLAYERTALK, None
             self.last_sentence_audio_length = next_sentence.voice_line_duration + self.__context.config.wait_time_buffer
             self.last_sentence_start_time = time.time()
+            # The game answers a narrated line only once it has been read out, so its timer is not started again then
+            self.__awaiting_playback_start = not next_sentence.is_narration
             self.add_sentence_to_history(next_sentence)
             return comm_consts.KEY_REPLYTYPE_NPCTALK, next_sentence
         else:
@@ -1050,6 +1059,7 @@ class Conversation:
         self.__cancel_game_master_turn()
         self.__stop_generation()
         self.__sentences.clear()
+        self.__output_manager.conversation_ended()
         self.__store_heard_dialogue()
         self.__save_summary()
     

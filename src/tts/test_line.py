@@ -74,7 +74,7 @@ def voice_from_clip(service: Any, service_name: str, pick: VoicePick, text: str)
         raise ValueError(f"{service_name} can't clone voices right now, so it would only use its built-in voices. See {service_name} on this page.")
     out_path = os.path.join(tempfile.gettempdir(), "voicelines", "test_clip.wav")
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    service.voice_into(text, pick, out_path)
+    service.voice_into(text, pick, out_path, in_conversation=False)
     if not getattr(service, "can_copy_voices", True) and getattr(service, "why_not", ""):
         # Refused just now: the line was spoken in a built-in voice, not the cloned one this button promises
         raise ValueError(service.why_not)
@@ -102,7 +102,7 @@ def speak_with_setup(config, info: VoiceServiceInfo, voice_type: str, text: str 
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
         gender = 1 if voice_type.lower().startswith("female") else 0
         pick = service.pick_voice(VoiceSpeaker(gender=gender, voice_type=voice_type))
-        service.voice_into(text, pick, out_path)
+        service.voice_into(text, pick, out_path, in_conversation=False)
         service.finish_line(out_path, volume=service_volume(config, info), pitch=service.pitch_for(pick)) # the setup's Volume as typed, saved or not
         return out_path
     finally:
@@ -130,7 +130,7 @@ def speak_with_service(config, chat_manager_getter: Callable[[], Any], service_n
         pick = service.pick_voice(VoiceSpeaker(gender=gender, voice_type=voice_type))
         if ipa_word is not None and not isinstance(service, ClipVoiceService):
             raise NoSoundSymbols(f"{service_name} doesn't take sound symbols.")
-        service.voice_into(text, pick, out_path, use_word_lists, ipa_word)
+        service.voice_into(text, pick, out_path, use_word_lists, ipa_word, in_conversation=False)
         if as_heard:
             service.finish_line(out_path, pitch=service.pitch_for(pick))
         return out_path

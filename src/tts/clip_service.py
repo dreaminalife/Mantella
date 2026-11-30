@@ -163,6 +163,9 @@ class ClipVoiceService(TTSable):
             kept = self._prepared.get(pick)
         return kept is not None and kept[0] == self._clip_version(pick)
 
+    def conversation_ended(self) -> None:
+        """The conversation ended. Nothing for a service that keeps no track of it"""
+
     def serve_in_game(self) -> None:
         """This service speaks in game (not only for a Test button): Prepare all voices makes its voices"""
         self._preparation.add_service(self)
@@ -174,7 +177,7 @@ class ClipVoiceService(TTSable):
     def speak(self, text: str, voice: Any, out_path: str) -> None:
         """Turns one line into sound, in any sound format, written to *out_path*. Raises on failure"""
 
-    def speak_line(self, text: str, voice: Any, out_path: str, pick: VoicePick | None) -> None:
+    def speak_line(self, text: str, voice: Any, out_path: str, pick: VoicePick | None, in_conversation: bool = True) -> None:
         """speak, for a service that also wants to know which voice the line is for (an online service's style settings)"""
         self.speak(text, voice, out_path)
 
@@ -420,9 +423,10 @@ class ClipVoiceService(TTSable):
         self.voice_into(voiceline, self._pick or self.pick_voice(None), final_voiceline_file)
 
     def voice_into(self, voiceline: str, pick: VoicePick, final_voiceline_file: str, use_word_lists: bool = True,
-                   ipa_word: tuple[str, str] | None = None) -> None:
+                   ipa_word: tuple[str, str] | None = None, in_conversation: bool = True) -> None:
         """One line, in one voice, into a cleaned-up sound file. Also used by the Test buttons, which don't make lip files.
-        *ipa_word*: (word, sound symbols) to say that word by, for Hear it fixed. Raises NoSoundSymbols when the voice doesn't read them"""
+        *ipa_word*: (word, sound symbols) to say that word by, for Hear it fixed. Raises NoSoundSymbols when the voice doesn't read them.
+        *in_conversation*: False for a Test button on the page, so trying voices there never marks them as spoken in a conversation"""
         raw_file = final_voiceline_file + ".service"
         last_error: Exception | None = None
         for attempt in range(TRIES):
@@ -437,7 +441,7 @@ class ClipVoiceService(TTSable):
                         raise NoSoundSymbols(self.no_ipa_reason(voice))
                     line = replace_words(line, {ipa_word[0].lower(): self.format_ipa(*ipa_word)})
                 text = (self.spoken_text(line, ipa) if use_word_lists else line).strip()
-                self.speak_line(text, voice, raw_file, pick)
+                self.speak_line(text, voice, raw_file, pick, in_conversation=in_conversation)
                 audio_cleanup.clean_up(raw_file, final_voiceline_file, speed=self.speed_for(pick))
                 last_error = None
                 break

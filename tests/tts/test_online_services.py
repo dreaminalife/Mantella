@@ -75,7 +75,10 @@ class FakeOnlineService:
                 self.send(404, b"{}")
 
             def do_DELETE(self):
-                server.deleted.append(self.path.rsplit("/", 1)[-1])
+                voice_id = self.path.rsplit("/", 1)[-1]
+                if voice_id in server.gone:
+                    return self.send(404, b"{}")
+                server.deleted.append(voice_id)
                 self.send(200, b"{}")
 
             def do_GET(self):
@@ -369,6 +372,81 @@ def test_a_refusal_when_the_plan_isnt_full_keeps_the_voice(monkeypatch, voice_co
     assert not service.can_copy_voices and service.why_not # refused for a while, and says why
     service.voice_into("Hello.", pick, str(tmp_path / "three.wav"))
     assert fake.spoken[-1][0] == "v1" and len(fake.clones) == 1 # not asked again during the wait
+
+
+def test_a_full_plan_never_deletes_a_voice_spoken_in_during_the_conversation(monkeypatch, voice_config, tmp_path, fake):
+    service = make(monkeypatch, voice_config, ElevenLabs)
+    service.voice_into("Hello.", VoicePick(VOICE_TYPE_CLIP, "malenord", clip(tmp_path, "malenord.wav")), str(tmp_path / "one.wav"))
+    fake.slots = (30, 30)
+    refuse_first_clone(monkeypatch)
+    with pytest.raises(VoiceServiceFailure):
+        service.voice_into("Hello.", VoicePick(VOICE_TYPE_CLIP, "femalenord", clip(tmp_path, "femalenord.wav")), str(tmp_path / "two.wav"))
+    assert fake.deleted == [] and "spoken in during this conversation" in service.why_not
+
+
+def test_a_full_plan_makes_room_with_the_voice_spoken_in_longest_ago_once_the_conversation_ended(monkeypatch, voice_config, tmp_path, fake):
+    service = make(monkeypatch, voice_config, ElevenLabs)
+    voices = {key: VoicePick(VOICE_TYPE_CLIP, key, clip(tmp_path, f"{key}.wav")) for key in ("malenord", "femalenord", "maleorc")}
+    service.voice_into("Hello.", voices["malenord"], str(tmp_path / "one.wav")) # v1
+    service.voice_into("Hello.", voices["femalenord"], str(tmp_path / "two.wav")) # v2
+    service.conversation_ended()
+    service.voice_into("Hello.", voices["malenord"], str(tmp_path / "three.wav")) # spoken in during the next conversation
+    fake.slots = (30, 30)
+    refuse_first_clone(monkeypatch)
+    service.voice_into("Hello.", voices["maleorc"], str(tmp_path / "four.wav"))
+    assert fake.deleted == ["v2"] and fake.spoken[-1][0] == "v3" and service.can_copy_voices
+    store = cloned_voices(voice_config.save_folder, "ElevenLabs")
+    assert store.get("femalenord") is None and store.get("malenord")["voice_id"] == "v1"
+    service.voice_into("Hello.", voices["femalenord"], str(tmp_path / "five.wav")) # cloned again the next time it speaks
+    assert fake.spoken[-1][0] == "v4"
+
+
+def test_a_voice_with_no_time_saved_counts_as_spoken_in_longest_ago(tmp_path):
+    from src.tts.online_voices import ClonedVoices
+    path = tmp_path / "voices.json"
+    path.write_text(json.dumps({"account": "", "voices": {"old": {"voice_id": "v0", "clip": "c"}, "a": {"voice_id": "v1", "clip": "c", "used": 5},
+                                                          "b": {"voice_id": "v2", "clip": "c", "used": 1}}}), encoding="utf-8")
+    store = ClonedVoices(str(path))
+    assert store.used_longest_ago(set()) == "old" and store.used_longest_ago({"old"}) == "b"
+    assert store.used_longest_ago({"old", "a", "b"}) is None
+
+
+def test_trying_voices_on_the_page_never_keeps_them_from_making_room(monkeypatch, voice_config, tmp_path, fake):
+    from src.output_manager import ChatManager
+    from src.tts.test_line import speak_with_clip, speak_with_service
+    service = make(monkeypatch, voice_config, ElevenLabs)
+    manager = object.__new__(ChatManager)
+    manager._ChatManager__tts_access_lock = threading.Lock()
+    monkeypatch.setattr(manager, "_get_or_create_tts", lambda info: service)
+    voices = {key: VoicePick(VOICE_TYPE_CLIP, key, clip(tmp_path, f"{key}.wav")) for key in ("malenord", "femalenord", "maleorc")}
+    speak_with_clip(voice_config, lambda: manager, "ElevenLabs", voices["malenord"], "Hello.") # v1, heard on Voice Clips
+    speak_with_clip(voice_config, lambda: manager, "ElevenLabs", voices["femalenord"], "Hello.") # v2
+    store = cloned_voices(voice_config.save_folder, "ElevenLabs")
+    used_before = store.get("malenord")["used"]
+    monkeypatch.setattr(service, "pick_voice", lambda speaker, named_voice=None: voices["malenord"])
+    speak_with_service(voice_config, lambda: manager, "ElevenLabs", "MaleNord", "Hello.") # Test button on the running service
+    assert store.get("malenord")["used"] == used_before
+    fake.slots = (30, 30)
+    refuse_first_clone(monkeypatch)
+    speak_with_clip(voice_config, lambda: manager, "ElevenLabs", voices["maleorc"], "Hello.") # neither v1 nor v2 was spoken in during a conversation
+    assert fake.deleted == ["v1"] and fake.spoken[-1][0] == "v3" and service.can_copy_voices
+
+
+def test_a_full_plan_skips_a_voice_already_deleted_on_the_website(monkeypatch, voice_config, tmp_path, fake):
+    service = make(monkeypatch, voice_config, ElevenLabs)
+    voices = {key: VoicePick(VOICE_TYPE_CLIP, key, clip(tmp_path, f"{key}.wav")) for key in ("malenord", "femalenord", "maleelf", "maleorc")}
+    service.voice_into("Hello.", voices["malenord"], str(tmp_path / "one.wav")) # v1, oldest
+    service.voice_into("Hello.", voices["femalenord"], str(tmp_path / "two.wav")) # v2, next oldest
+    service.voice_into("Hello.", voices["maleelf"], str(tmp_path / "three.wav")) # v3
+    service.conversation_ended()
+    service.voice_into("Hello.", voices["maleelf"], str(tmp_path / "four.wav")) # spoken in during the new conversation
+    fake.gone.add("v1") # already deleted on the website, while other voices filled the plan
+    fake.slots = (30, 30)
+    refuse_first_clone(monkeypatch)
+    service.voice_into("Hello.", voices["maleorc"], str(tmp_path / "five.wav"))
+    store = cloned_voices(voice_config.save_folder, "ElevenLabs")
+    assert store.get("malenord") is None and store.get("femalenord") is None
+    assert fake.deleted == ["v2"] and fake.spoken[-1][0] == "v4" and service.can_copy_voices
 
 
 def test_a_short_voice_asks_the_game_for_more_lines(monkeypatch, voice_config, tmp_path, fake):

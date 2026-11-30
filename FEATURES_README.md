@@ -3786,6 +3786,7 @@ Changes apply from the NPC's next line. A clip you take out or swap stays under 
 ElevenLabs, Inworld, HeyGen, Qwen, Boson AI and Iodine all work the same way:
 
 - Each voice is cloned once, the first time it speaks, and kept on your account. Picking other clips clones it again and deletes the old one.
+- When your account holds no more voices, Mantella deletes the voice NPCs spoke in longest ago to make room. That voice is cloned again the next time one of its NPCs speaks. Mantella only deletes voices it made, never your own, and never one an NPC spoke in during the current conversation. Qwen and Inworld don't say how many voices your account holds, so with them Mantella deletes nothing.
 - Hearing a clip with **▶** clones it only for a moment, so trying clips doesn't use up your account's voices.
 - Boson AI also needs the words spoken in each clip. Mantella hears each clip once with your **Speech-to-Text** choice and keeps the words in `voice_clips\clip_words.json`. A clip with no words (a shout) is left out.
 - Iodine gets those words too, as it recommends, for a closer copy. If Speech-to-Text can't hear them, Iodine hears the clips itself.
@@ -3797,7 +3798,7 @@ ElevenLabs, Inworld, HeyGen, Qwen, Boson AI and Iodine all work the same way:
 | What happened | What you hear | When it tries again |
 |---|---|---|
 | No key saved | The Backup Voice Service | When you save one |
-| Your account can't clone another voice (full, out of characters, or no cloning on your plan) | The service's built-in voices for NPCs not cloned yet | 5 minutes later |
+| Your account can't clone another voice (full with no voice to delete, out of characters, or no cloning on your plan) | The service's built-in voices for NPCs not cloned yet | 5 minutes later |
 | The service rejects one voice's clips | That voice only gets a built-in voice | When you pick other clips, or restart Mantella |
 | The service won't speak at all (no credit left, key refused) | The Backup Voice Service for every line | 5 minutes later |
 | The service is slow (about 12 seconds for a short line, up to 30 for a long one) | The Backup Voice Service for that line. After 2 slow lines in a row, for every line | The next line, or 5 minutes later |

@@ -514,6 +514,12 @@ class ChatManager:
             voices_log.warning(f"Failed to initialize TTS service '{service.name}': {e}. Falling back to default TTS.")
             return self.__tts
 
+    def conversation_ended(self) -> None:
+        """Tells each voice service in use that the conversation ended"""
+        for instance in {id(t): t for t in [self.__tts, *self.__per_service_tts.values()]}.values():
+            if isinstance(instance, ClipVoiceService):
+                instance.conversation_ended()
+
     def stop_voice_services(self, keep: TTSable | None = None) -> None:
         """Stops the voice programs Mantella started, except *keep*"""
         for instance in {id(t): t for t in [self.__tts, *self.__per_service_tts.values()]}.values():
@@ -639,7 +645,7 @@ class ChatManager:
                 out_path = os.path.join(os.getenv('TMP') or ".", "voicelines", "test_line.wav")
                 os.makedirs(os.path.dirname(out_path), exist_ok=True)
                 pick = instance.pick_voice(VoiceSpeaker(gender=gender, voice_type=voice_type))
-                instance.voice_into(text, pick, out_path, use_word_lists, ipa_word)
+                instance.voice_into(text, pick, out_path, use_word_lists, ipa_word, in_conversation=False)
                 if as_heard:
                     instance.finish_line(out_path, pitch=instance.pitch_for(pick))
                 return out_path

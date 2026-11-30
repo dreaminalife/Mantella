@@ -66,3 +66,41 @@ def test_a_json_override_gets_the_service_too(tmp_path):
 def test_a_new_npc_gets_the_service():
     assert bio_new_npc.new_row("Whiterun Guard", "", "Nord", "Keeps the peace.", "", "", " Inworld ")["tts_service"] == "Inworld"
     assert "tts_service" not in bio_new_npc.new_row("Whiterun Guard", "", "Nord", "", "", "")
+
+
+def test_opening_the_bio_editor_before_the_game_starts_reads_the_service_and_effect_from_overrides(tmp_path):
+    from src.config.config_loader import ConfigLoader
+    from src.config.definitions.game_definitions import GameEnum
+    from src.ui.start_ui import StartUI
+
+    overrides = tmp_path / "data" / "Skyrim" / "character_overrides"
+    overrides.mkdir(parents=True)
+    override_csv = overrides / "user_overrides.csv"
+    override_csv.write_text(
+        "name,base_id,race,bio,tts_service,voice_effect\n"
+        "Serana,002B6C,Nord,Vampire daughter.,xvasynth,ghost\n",
+        encoding="utf-8",
+    )
+
+    config = ConfigLoader(mygame_folder_path=str(tmp_path), game_override=GameEnum.SKYRIM, prompt_profiles_path=str(tmp_path / "prompt_profiles.json"))
+    config.auto_launch_ui = False
+    blocks = StartUI(config).create_main_block()
+    handlers = {
+        getattr(f.fn, "__name__", ""): f.fn
+        for f in blocks.fns
+        if getattr(f.fn, "__name__", "") in ("on_select", "on_refresh") and "generate_bio_editor_page" in getattr(f.fn, "__qualname__", "")
+    }
+
+    initial_dfs = [b.value for b in blocks.blocks.values() if isinstance(getattr(b, "value", None), pd.DataFrame) and "name" in b.value.columns]
+    assert initial_dfs, "expected Bio Editor initial state_df"
+    initial_df = initial_dfs[0]
+    serana_label = "Serana (002B6C) — Nord"
+    serana_key = "Serana§002B6C§Nord"
+    selected_initial = handlers["on_select"](serana_label, initial_df, {serana_label: serana_key}, "", str(override_csv))
+    assert selected_initial[-2]["value"] == "ghost"
+    assert selected_initial[-1]["value"] == bio_voice_service.picked_service("xvasynth")
+
+    _, refreshed_df, _, l2k, _, *_ = handlers["on_refresh"](str(override_csv))
+    selected = handlers["on_select"](serana_label, refreshed_df, l2k, "", str(override_csv))
+    assert selected[-2]["value"] == "ghost"
+    assert selected[-1]["value"] == bio_voice_service.picked_service("xvasynth")

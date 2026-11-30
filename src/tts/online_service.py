@@ -245,6 +245,8 @@ class OnlineCloneService(ClipVoiceService):
         self.__late = 0 # lines in a row the service didn't answer in time
         self.__told: set[str] = set() # the error sound and the in-game notice, once for cloning and once for speaking
         self.__genders: dict[str, int | None] = {} # by voice, for the NPCs speaking now: their built-in voice when cloning is refused
+        self.__in_conversation: set[str] = set() # voices NPCs spoke in during this conversation: never deleted to make room
+        self.__conversation_lock = threading.Lock()
         self.__language = config.language
         self.__use_key()
 
@@ -287,8 +289,8 @@ class OnlineCloneService(ClipVoiceService):
 
     @classmethod
     @abstractmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> None:
-        """Deletes one voice Mantella cloned on the service"""
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
+        """Deletes one voice Mantella cloned on the service. False when the service already didn't have it"""
 
     @abstractmethod
     def speak_with(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None = None) -> None:
@@ -422,13 +424,19 @@ class OnlineCloneService(ClipVoiceService):
             except PlanFull:
                 # Only when the service confirms every slot is in use: a refusal for another limit (a monthly cap on making voices)
                 # would fail again, and the voice NPCs use now would be gone for nothing
-                if kept is None or self.plan_is_full(self._api_key) is not True:
+                if self.plan_is_full(self._api_key) is not True:
                     raise
-                # The plan is full: this voice's old copy makes room for the new one
-                log.info(f"{self.NAME}: your plan holds no more voices, so the old voice for {pick.key} is deleted first")
-                self.delete_voice(self._api_key, kept.get("voice_id", ""))
-                self._voices.pop(pick.key)
-                kept = None
+                freed = False
+                if kept is not None: # this voice's old copy makes room for the new one
+                    log.info(f"{self.NAME}: your plan holds no more voices, so the old voice for {pick.key} is deleted first")
+                    old_id = kept.get("voice_id", "")
+                    freed = bool(old_id) and self.delete_voice(self._api_key, old_id) is not False
+                    if old_id:
+                        self._voices.pop_voice_id(old_id)
+                    self._voices.pop(pick.key)
+                    kept = None
+                if not freed:
+                    self.__make_room(pick)
                 voice_id = self.clone(self.__voice_name(pick), clips, self.__language, pick)
         except CloneRefused as e:
             why = self.__refuse(str(e))
@@ -462,8 +470,15 @@ class OnlineCloneService(ClipVoiceService):
         kept = self._voices.get(pick.key)
         return kept is not None and kept.get("clip") == clip
 
-    def speak_line(self, text: str, voice: Any, out_path: str, pick: VoicePick | None) -> None:
+    def speak_line(self, text: str, voice: Any, out_path: str, pick: VoicePick | None, in_conversation: bool = True) -> None:
+        if in_conversation and pick is not None and pick.clip_path:
+            self.__spoke_in(pick.key)
         self.speak(text, voice, out_path, pick)
+
+    def conversation_ended(self) -> None:
+        """Voices NPCs spoke in during the conversation may make room for new ones again"""
+        with self.__conversation_lock:
+            self.__in_conversation.clear()
 
     def speak(self, text: str, voice: Any, out_path: str, pick: VoicePick | None = None) -> None:
         try:
@@ -504,6 +519,38 @@ class OnlineCloneService(ClipVoiceService):
                 self.__hashes[version] = found
         settings = self.clone_settings(pick)
         return f"{found}|{settings}" if settings else found
+
+    def __spoke_in(self, key: str) -> None:
+        """An NPC speaks in this voice: kept for the rest of the conversation, and the time saved once per conversation"""
+        with self.__conversation_lock:
+            if key in self.__in_conversation:
+                return
+            self.__in_conversation.add(key)
+        self._voices.mark_used(key)
+
+    def __make_room(self, pick: VoicePick) -> None:
+        """The plan is full and this voice has no copy to swap: the voice NPCs spoke in longest ago is deleted, never one spoken in
+        during this conversation. A voice already deleted on the website freed no slot, so it is forgotten and the next one goes.
+        Raises PlanFull when every voice is in use"""
+        with self.__conversation_lock:
+            keep = self.__in_conversation | {pick.key}
+        while True:
+            oldest = self._voices.used_longest_ago(keep)
+            if oldest is None:
+                why = ("every voice Mantella cloned there was spoken in during this conversation" if self._voices.count()
+                       else "none of the voices there were cloned by Mantella")
+                raise PlanFull(f"{self.NAME} won't clone another voice: your account is full, and {why}. Delete some at {self.WEBSITE}. "
+                               f"Until then NPCs without a cloned voice use {self.NAME}'s built-in voices.")
+            voice_id = (self._voices.get(oldest) or {}).get("voice_id", "")
+            freed = False
+            if voice_id:
+                log.info(f"{self.NAME}: your plan holds no more voices, so the voice for {oldest}, spoken in longest ago, is deleted to make room "
+                         f"for {pick.key}. It is cloned again the next time one of its NPCs speaks")
+                freed = self.delete_voice(self._api_key, voice_id) is not False
+                self._voices.pop_voice_id(voice_id) # with any other voice that used it
+            self._voices.pop(oldest)
+            if freed:
+                return
 
     def __built_in_instead(self, pick: VoicePick, why: str) -> Any:
         """Cloning is refused while an NPC is speaking: this line, and their next ones, use the service's built-in voice instead of

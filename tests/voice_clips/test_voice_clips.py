@@ -494,6 +494,14 @@ def test_each_service_takes_what_fits_from_the_top():
     assert lines_within([], 30.0) == 0
 
 
+def test_room_left_counts_the_gap_before_the_new_clip():
+    from src.voice_clips.clip_store import seconds_left
+    assert seconds_left([6.3, 5.9, 5.9, 5.7], 30.0) == pytest.approx(4.2) # 23.8 s and 4 gaps: a 5 s clip doesn't fit
+    assert seconds_left([10.0, 10.0, 10.0], 30.0) == 0.0
+    assert seconds_left([1.0] * 16, 120.0) == 0.0 # 16 clips at most
+    assert seconds_left([], 30.0) == 30.0
+
+
 def test_find_more_clips_swaps_the_other_clips_and_keeps_the_chosen_ones(requests, store, tmp_path):
     a_voice_with_lines(store, tmp_path, chosen_count=1, others=2)
     requests.ask_for_more(VOICE_TYPES, "femaleeventoned")

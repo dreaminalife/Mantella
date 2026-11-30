@@ -83,10 +83,11 @@ class Inworld(OnlineCloneService):
         return answer.json()["voice"]["voiceId"]
 
     @classmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> None:
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
         answer = requests.delete(f"{cls.API_URL}/voices/v1/voices/{voice_id}", headers=_headers(api_key), timeout=30)
         if answer.status_code not in (200, 204, 404):
             raise RuntimeError(f"Inworld answered {answer.status_code}: {_message(answer)}")
+        return answer.status_code != 404
 
     def speak_with(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None = None) -> None:
         model = self.model

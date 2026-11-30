@@ -15,7 +15,8 @@ import requests
 
 from src.tts.model_catalog import HEYGEN_MODELS
 from src.tts.online_service import (BadKey, CantSpeak, CloneFailed, CloneRefused, OnlineCloneService, PlanFull, VoiceGone, clone_in_background,
-                                    download, joined_clips)
+                                    download, joined_clips, says_plan_full)
+from src.tts.online_voices import key_fingerprint
 from src.tts.voice_picker import VoicePick
 from src.tts.voice_style import HEYGEN_EXPRESSIVENESS, HEYGEN_SIMILARITY
 from src.tts.voice_tags import VoiceTags, rewrite_tags
@@ -45,6 +46,11 @@ TAG_NAMES = {**SOUND_NAMES, **MOOD_NAMES}
 # The Similarity setting's choice -> HeyGen's value
 SIMILARITY = {"Medium": "medium", "High": "high", "Very high": "extra_high", "Highest": "max"}
 PRON = re.compile(r'<pron ipa="[^"]*">(.*?)</pron>') # format_ipa's tag around a word
+VOICE_LIMIT = re.compile(
+    r"\b\d+\s+of\s+(\d+)\s+voices?(?:\s+(?:clones?|slots?))?(?:\s+(today|this\s+\w+|(?:per|a|each)\s+(?:day|hour|minute|week|month)))?\b",
+    re.IGNORECASE,
+) # "You've used 10 of 10 voice clones included with a free account", not a "20 of 20 ... today" cap
+RATE_LIMIT = re.compile(r"\b(daily|today|hourly|(?:per|a|each)\s+(?:day|hour|minute))\b", re.IGNORECASE)
 
 
 def voice_tags(config) -> VoiceTags:
@@ -79,6 +85,7 @@ class HeyGen(OnlineCloneService):
     WEBSITE = WEBSITE
     MODELS = MODELS
     _male_voice: str | None = None
+    _voice_limits: dict[str, int] = {} # by account (key fingerprint): how many voices it holds, as HeyGen said when it was full
 
     def built_in_voice(self, gender: int | None) -> str:
         return FEMALE_VOICE if gender == 1 else MALE_VOICE
@@ -117,8 +124,14 @@ class HeyGen(OnlineCloneService):
         if answer.status_code == 401:
             raise BadKey(message)
         if code == "resource_limit_reached":
-            raise PlanFull(f"HeyGen won't clone another voice: your workspace's voices are all used ({message}). Delete some at {WEBSITE}. "
-                           "Until then NPCs without a cloned voice use HeyGen's built-in voices.")
+            match = VOICE_LIMIT.search(message)
+            slot_limit = int(match.group(1)) if match and not match.group(2) else None
+            if slot_limit is not None:
+                HeyGen._voice_limits[key_fingerprint(self._api_key)] = slot_limit
+            if slot_limit is not None or (match is None and not RATE_LIMIT.search(message) and says_plan_full(message)):
+                raise PlanFull(f"HeyGen won't clone another voice: your workspace's voices are all used ({message}). Delete some at {WEBSITE}. "
+                               "Until then NPCs without a cloned voice use HeyGen's built-in voices.")
+            raise CloneRefused(f"HeyGen won't clone another voice right now: {message}. Free workspaces can clone 20 voices a day.")
         if answer.status_code in (402, 403, 429):
             raise CloneRefused(f"HeyGen won't clone another voice right now: {message}. Free workspaces can clone 20 voices a day.")
         if answer.status_code not in (200, 201, 202):
@@ -138,10 +151,11 @@ class HeyGen(OnlineCloneService):
         return voice.get("status") == "ACTIVE"
 
     @classmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> None:
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
         answer = requests.delete(f"{cls.API_URL}/v3/models/audio/voices/{voice_id}", headers=_headers(api_key), timeout=30)
         if answer.status_code not in (200, 204, 404):
             raise RuntimeError(f"HeyGen answered {answer.status_code}: {_error(answer)[1]}")
+        return answer.status_code != 404
 
     def __male(self) -> str:
         """One of HeyGen's own English male voices, looked up the first time a man speaks with a built-in voice"""
@@ -188,6 +202,26 @@ class HeyGen(OnlineCloneService):
         if not url:
             raise RuntimeError("HeyGen sent back no sound")
         download(str(url), out_path, wait, NAME)
+
+    @classmethod
+    def plan_is_full(cls, api_key: str) -> bool | None:
+        """The voices on the account against the limit HeyGen named when it refused one. None before it named one: HeyGen has no call
+        that says the limit"""
+        limit = cls._voice_limits.get(key_fingerprint(api_key))
+        if limit is None:
+            return None
+        try:
+            answer = requests.get(f"{cls.API_URL}/v3/models/audio/voices", headers=_headers(api_key), params={"type": "private", "limit": 100},
+                                  timeout=15)
+            found = answer.json() if answer.status_code == 200 else None
+        except (requests.RequestException, ValueError):
+            return None
+        if not isinstance(found, dict):
+            return None
+        voices = found.get("data")
+        if not isinstance(voices, list):
+            return None
+        return bool(found.get("has_more")) or len(voices) >= limit
 
     @classmethod
     def voice_exists(cls, api_key: str, voice_id: str) -> bool | None:

@@ -227,10 +227,12 @@ class Iodine(OnlineCloneService):
                              files={"file": ("voice.wav", sound, "audio/wav")}, timeout=60)
 
     @classmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> None:
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
         answer = requests.delete(f"{cls.API_URL}/voices/{voice_id}", headers=_headers(api_key), timeout=30)
-        if answer.status_code not in (200, 204, 404) and _error(answer)[0] != "unknown_voice":
+        missing = answer.status_code == 404 or _error(answer)[0] == "unknown_voice"
+        if answer.status_code not in (200, 204) and not missing:
             raise RuntimeError(f"Iodine answered {answer.status_code}: {_error(answer)[1]}")
+        return not missing
 
     def speak_with(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None = None) -> None:
         model = self.model

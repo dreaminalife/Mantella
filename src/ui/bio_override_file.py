@@ -22,6 +22,9 @@ from src.bio_template_manager import file_encoding
 from src.games import new_npc_bios
 
 REQUIRED_COLUMNS = ["name", "base_id", "race", "bio"]
+KEY_COLUMNS = ("name", "base_id", "race")
+# Columns an override file may bring even when the base CSV lacks them (e.g. voice_effect in Skyrim, tts_service in Fallout 4)
+EXTRA_OVERRIDE_COLUMNS = ("bio", "ref_id", "tags", "tags_overwrite", "voice_effect", "tts_service", "llm_service", "model")
 # A JSON entry only ever got these of the other cells written (a CSV row gets all of them), as before
 JSON_CELLS = ("ref_id", "tags_overwrite", "voice_effect", "tts_service")
 
@@ -78,6 +81,119 @@ def read_cell(path: str, name: str, base_id: str, race: str, column: str) -> str
         if _same_npc(row.get("name"), row.get("base_id"), row.get("race"), name, base_id, race):
             return _blank(row.get(column))
     return ""
+
+
+def _merge_cell(column: str, raw) -> str | None:
+    if raw is None or (not isinstance(raw, (list, dict)) and pd.isna(raw)):
+        return None
+    if column == "bio":
+        text = str(raw)
+        return text if text != "" else None
+    text = _blank(raw)
+    return text if text else None
+
+
+def _match_override_row(base_names: pd.Series, base_ids: pd.Series, base_races: pd.Series,
+                        name: str, base_id: str, race: str) -> pd.Series | None:
+    """Finds the row(s) an override updates: exact (name, base_id, race) ignoring case and leading zeros in base_id,
+    or a unique match on the provided fields when base_id and/or race are left blank (e.g. {"name": "Serana", "tts_service": "xvasynth"})"""
+    n_match = base_names == name.lower()
+    b_match = base_ids == base_id.lstrip("0").lower()
+    r_match = base_races == race.lower()
+    exact = n_match & b_match & r_match
+    if exact.any():
+        return exact
+    if not name:
+        return None
+    if base_id and not race:
+        cand = n_match & b_match
+        return cand if int(cand.sum()) == 1 else None
+    if race and not base_id:
+        cand = n_match & r_match
+        return cand if int(cand.sum()) == 1 else None
+    if not base_id and not race:
+        return n_match if int(n_match.sum()) == 1 else None
+    return None
+
+
+def merge_override_file(base_df: pd.DataFrame, full_path: str) -> pd.DataFrame:
+    """Applies one CSV or JSON character override file onto base_df, mirroring Gameable.__apply_character_overrides:
+    every non-empty character column (bio, tts_service, voice_effect, tags, llm_service, model, etc.) is merged
+    for both matching rows and new override-only NPCs"""
+    if not _has_content(full_path):
+        return base_df
+    ext = os.path.splitext(full_path)[1].lower()
+    if ext not in (".csv", ".json"):
+        return base_df
+
+    for col in KEY_COLUMNS:
+        if col not in base_df.columns:
+            base_df[col] = ""
+        base_df[col] = base_df[col].fillna("").astype(str).str.strip()
+    if "bio" not in base_df.columns:
+        base_df["bio"] = ""
+
+    if ext == ".csv":
+        odf = pd.read_csv(full_path, engine="python", encoding=file_encoding(full_path), dtype=str)
+        if odf is None or odf.empty:
+            return base_df
+        items = odf.to_dict("records")
+    else:
+        with open(full_path, "r", encoding="utf-8-sig") as fp:
+            obj = json.load(fp)
+        raw_items = obj if isinstance(obj, list) else [obj]
+        items = [item for item in raw_items if isinstance(item, dict)]
+        if not items:
+            return base_df
+
+    allowed = {c for c in base_df.columns if isinstance(c, str) and c and not c.startswith("Unnamed: ")} | set(EXTRA_OVERRIDE_COLUMNS)
+    base_names = base_df["name"].map(lambda v: _blank(v).lower())
+    base_ids = base_df["base_id"].map(lambda v: _blank(v).lstrip("0").lower())
+    base_races = base_df["race"].map(lambda v: _blank(v).lower())
+
+    new_rows: list[dict] = []
+    new_index: dict[tuple[str, str, str], int] = {}
+
+    for item in items:
+        oname = _blank(item.get("name"))
+        obase = _blank(item.get("base_id"))
+        orace = _blank(item.get("race"))
+        updates = {}
+        for col, raw in item.items():
+            if col in KEY_COLUMNS or col not in allowed:
+                continue
+            val = _merge_cell(col, raw)
+            if val is not None:
+                updates[col] = val
+
+        mb = _match_override_row(base_names, base_ids, base_races, oname, obase, orace)
+        if mb is not None:
+            for col, val in updates.items():
+                if col not in base_df.columns:
+                    base_df[col] = None
+                elif base_df[col].dtype != object:
+                    base_df[col] = base_df[col].astype(object)
+                base_df.loc[mb, col] = val
+        else:
+            key = (oname.lower(), obase.lstrip("0").lower(), orace.lower())
+            if key in new_index:
+                new_rows[new_index[key]].update(updates)
+            else:
+                row = {"name": oname, "base_id": obase, "race": orace, "bio": ""}
+                row.update(updates)
+                new_index[key] = len(new_rows)
+                new_rows.append(row)
+
+    if new_rows:
+        for row in new_rows:
+            for col in row:
+                if col not in base_df.columns:
+                    base_df[col] = None
+                elif base_df[col].dtype != object:
+                    base_df[col] = base_df[col].astype(object)
+        base_df = pd.concat([base_df, pd.DataFrame(new_rows)], ignore_index=True)
+
+    return base_df
 
 
 def _cannot_read(path: str, error: Exception) -> NotSaved:

@@ -104,6 +104,15 @@ def lines_within(seconds: list[float], most_seconds: float, most_lines: int = MO
     return count
 
 
+def seconds_left(seconds: list[float], most_seconds: float, most_lines: int = MOST_CHOSEN) -> float:
+    """How long a clip added below the lines of *seconds* can be and still be taken, the gap before it counted. 0 when none fits"""
+    if not seconds:
+        return most_seconds
+    if len(seconds) >= most_lines:
+        return 0.0
+    return max(0.0, most_seconds - sum(seconds) - JOIN_GAP_SECONDS * len(seconds))
+
+
 @dataclass
 class ClipInfo:
     """What the .json next to a clip says"""

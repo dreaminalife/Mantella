@@ -171,11 +171,13 @@ class Qwen(OnlineCloneService):
         return status == "OK"
 
     @classmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> None:
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
         answer = cls._voice_request(api_key, "delete_voice", voice_id=voice_id)
         code, message = _error(answer)
-        if answer.status_code != 200 and code != "BadRequest.VoiceNotFound":
+        missing = code == "BadRequest.VoiceNotFound"
+        if answer.status_code != 200 and not missing:
             raise RuntimeError(f"Qwen answered {answer.status_code}: {message}")
+        return not missing
 
     def speak_with(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None = None) -> None:
         wait = self.line_wait(text)

@@ -312,7 +312,7 @@ class StartUI(routeable):
             base_csv = _get_base_csv_path()
             try:
                 encoding = utils.get_file_encoding(base_csv)
-                base_df = pd.read_csv(base_csv, engine='python', encoding=encoding)
+                base_df = pd.read_csv(base_csv, engine='python', encoding=encoding, dtype=str)
             except Exception as e:
                 log.error(f"Bio Editor: failed to read base CSV '{base_csv}': {e}")
                 return pd.DataFrame(columns=['name','base_id','race','bio'])
@@ -333,73 +333,8 @@ class StartUI(routeable):
 
             # Apply all overrides from both mod and personal folders
             try:
-                files = _list_override_files_in_order()
-                for full_path in files:
-                    filename, extension = os.path.splitext(full_path)
-                    ext = extension.lower()
-                    if ext == '.csv':
-                        try:
-                            enc = utils.get_file_encoding(full_path)
-                            odf = pd.read_csv(full_path, engine='python', encoding=enc, dtype=str)  # text: 013385 stays 013385, so the NPC isn't listed twice
-                            if odf is None or odf.empty:
-                                continue
-                            # Minimal columns
-                            for c in key_cols:
-                                if c not in odf.columns:
-                                    odf[c] = ''
-                                odf[c] = odf[c].fillna('').astype(str)
-                            if 'bio' not in odf.columns:
-                                odf['bio'] = ''
-                            # Merge: update matching rows; add non-matching as new rows
-                            for _, orow in odf.iterrows():
-                                oname = str(orow.get('name','')).strip()
-                                obase = str(orow.get('base_id','')).strip()
-                                orace = str(orow.get('race','')).strip()
-                                mb = (base_df['name'] == oname) & (base_df['base_id'] == obase) & (base_df['race'] == orace)
-                                if mb.any():
-                                    # Update non-empty bio
-                                    obio = orow.get('bio','')
-                                    if obio is not None and not (isinstance(obio, float) and pd.isna(obio)) and str(obio) != '':
-                                        base_df.loc[mb, 'bio'] = str(obio)
-                                else:
-                                    new_row = {
-                                        'name': oname,
-                                        'base_id': obase,
-                                        'race': orace,
-                                        'bio': str(orow.get('bio','') if not pd.isna(orow.get('bio','')) else '')
-                                    }
-                                    base_df = pd.concat([base_df, pd.DataFrame([new_row])], ignore_index=True)
-                        except Exception as e:
-                            log.warning(f"Bio Editor: failed reading override CSV {full_path}: {e}")
-                    elif ext == '.json':
-                        try:
-                            # Skip empty JSON files
-                            if os.path.getsize(full_path) == 0:
-                                continue
-                            with open(full_path, 'r', encoding='utf-8') as fp:
-                                obj = json.load(fp)
-                            items = obj if isinstance(obj, list) else [obj]
-                            for content in items:
-                                if not isinstance(content, dict):
-                                    continue
-                                oname = str(content.get('name','')).strip()
-                                obase = str(content.get('base_id','')).strip()
-                                orace = str(content.get('race','')).strip()
-                                obio = content.get('bio', '')
-                                mb = (base_df['name'] == oname) & (base_df['base_id'] == obase) & (base_df['race'] == orace)
-                                if mb.any():
-                                    if obio is not None and str(obio) != '':
-                                        base_df.loc[mb, 'bio'] = str(obio)
-                                else:
-                                    new_row = {
-                                        'name': oname,
-                                        'base_id': obase,
-                                        'race': orace,
-                                        'bio': str(obio if obio is not None else '')
-                                    }
-                                    base_df = pd.concat([base_df, pd.DataFrame([new_row])], ignore_index=True)
-                        except Exception as e:
-                            log.warning(f"Bio Editor: failed reading override JSON {full_path}: {e}")
+                for full_path in _list_override_files_in_order():
+                    base_df = _apply_override_file_to_df(base_df, full_path)
             except Exception as e:
                 log.warning(f"Bio Editor: failed applying overrides in fallback: {e}")
 
@@ -425,71 +360,7 @@ class StartUI(routeable):
 
         def _apply_override_file_to_df(base_df: pd.DataFrame, full_path: str) -> pd.DataFrame:
             try:
-                if not full_path or not os.path.exists(full_path):
-                    return base_df
-                filename, extension = os.path.splitext(full_path)
-                ext = extension.lower()
-                key_cols = ['name','base_id','race']
-                # Ensure required columns exist and normalized
-                for c in key_cols + ['bio']:
-                    if c not in base_df.columns:
-                        base_df[c] = ''
-                for c in key_cols:
-                    base_df[c] = base_df[c].fillna('').astype(str)
-                if ext == '.csv':
-                    enc = utils.get_file_encoding(full_path)
-                    odf = pd.read_csv(full_path, engine='python', encoding=enc, dtype=str)  # text: 013385 stays 013385, so the NPC isn't listed twice
-                    if odf is None or odf.empty:
-                        return base_df
-                    for c in key_cols:
-                        if c not in odf.columns:
-                            odf[c] = ''
-                        odf[c] = odf[c].fillna('').astype(str)
-                    if 'bio' not in odf.columns:
-                        odf['bio'] = ''
-                    for _, orow in odf.iterrows():
-                        oname = str(orow.get('name','')).strip()
-                        obase = str(orow.get('base_id','')).strip()
-                        orace = str(orow.get('race','')).strip()
-                        mb = (base_df['name'] == oname) & (base_df['base_id'] == obase) & (base_df['race'] == orace)
-                        if mb.any():
-                            obio = orow.get('bio','')
-                            if obio is not None and not (isinstance(obio, float) and pd.isna(obio)) and str(obio) != '':
-                                base_df.loc[mb, 'bio'] = str(obio)
-                        else:
-                            new_row = {
-                                'name': oname,
-                                'base_id': obase,
-                                'race': orace,
-                                'bio': str(orow.get('bio','') if not pd.isna(orow.get('bio','')) else '')
-                            }
-                            base_df = pd.concat([base_df, pd.DataFrame([new_row])], ignore_index=True)
-                elif ext == '.json':
-                    if os.path.getsize(full_path) == 0:
-                        return base_df
-                    with open(full_path, 'r', encoding='utf-8') as fp:
-                        obj = json.load(fp)
-                    items = obj if isinstance(obj, list) else [obj]
-                    for content in items:
-                        if not isinstance(content, dict):
-                            continue
-                        oname = str(content.get('name','')).strip()
-                        obase = str(content.get('base_id','')).strip()
-                        orace = str(content.get('race','')).strip()
-                        obio = content.get('bio', '')
-                        mb = (base_df['name'] == oname) & (base_df['base_id'] == obase) & (base_df['race'] == orace)
-                        if mb.any():
-                            if obio is not None and str(obio) != '':
-                                base_df.loc[mb, 'bio'] = str(obio)
-                        else:
-                            new_row = {
-                                'name': oname,
-                                'base_id': obase,
-                                'race': orace,
-                                'bio': str(obio if obio is not None else '')
-                            }
-                            base_df = pd.concat([base_df, pd.DataFrame([new_row])], ignore_index=True)
-                return base_df
+                return bio_override_file.merge_override_file(base_df, full_path)
             except Exception as e:
                 log.warning(f"Bio Editor: failed to apply override file '{full_path}': {e}")
                 return base_df

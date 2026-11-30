@@ -77,3 +77,50 @@ def test_json_is_written_as_plain_ascii_so_the_game_reads_it_in_any_encoding(tmp
     bio_override_file.save_npc(str(path), "Ærin", "", "Nord", "Fisher.", {}, None)
     raw = path.read_bytes()
     assert raw.isascii() and json.loads(raw)[0]["name"] == "Ærin" and json.loads(raw)[0]["base_id"] == ""
+
+
+def test_merging_a_csv_override_carries_voice_service_and_effect_for_existing_and_new_npcs(tmp_path):
+    base = pd.DataFrame([
+        {"name": "Serana", "base_id": "002B6C", "race": "Nord", "bio": "Base.", "tts_service": float("nan")},
+        {"name": "Adara", "base_id": "013385", "race": "Redguard", "bio": "Old.", "tts_service": float("nan")},
+    ])
+    first = tmp_path / "01_user.csv"
+    first.write_text(
+        "name,base_id,race,bio,tts_service,voice_effect,scratch_col\n"
+        "Serana,002B6C,Nord,Custom.,xvasynth,ghost,ignored\n"
+        "Adara,13385,Redguard,,Inworld,,\n"
+        "Meviri,,Dunmer,Mage.,ElevenLabs,vampire_lord,ignored\n",
+        encoding="utf-8",
+    )
+    second = tmp_path / "02_later.csv"
+    second.write_text("name,base_id,race,bio,tts_service\nSerana,002B6C,Nord,,\n", encoding="utf-8")
+
+    merged = bio_override_file.merge_override_file(base, str(first))
+    merged = bio_override_file.merge_override_file(merged, str(second))
+
+    assert len(merged) == 3 and "scratch_col" not in merged.columns
+    serana = merged.loc[merged["name"] == "Serana"].iloc[0]
+    assert serana["bio"] == "Custom." and serana["tts_service"] == "xvasynth" and serana["voice_effect"] == "ghost"
+    adara = merged.loc[merged["name"] == "Adara"].iloc[0]
+    assert adara["bio"] == "Old." and adara["tts_service"] == "Inworld"
+    meviri = merged.loc[merged["name"] == "Meviri"].iloc[0]
+    assert meviri["bio"] == "Mage." and meviri["tts_service"] == "ElevenLabs" and meviri["voice_effect"] == "vampire_lord"
+
+
+def test_merging_a_json_override_with_only_name_updates_the_matching_npc(tmp_path):
+    base = pd.DataFrame([
+        {"name": "Serana", "base_id": "002B6C", "race": "Nord", "bio": "Base.", "tts_service": float("nan")},
+    ])
+    override = tmp_path / "serana.json"
+    override.write_text(json.dumps([
+        {"name": "Serana", "tts_service": "xvasynth", "voice_effect": "ghost"},
+        {"name": "Inigo", "race": "Khajiit", "bio": "Blue cat.", "tts_service": "Inworld"},
+    ]), encoding="utf-8")
+
+    merged = bio_override_file.merge_override_file(base, str(override))
+
+    assert len(merged) == 2
+    serana = merged.loc[merged["name"] == "Serana"].iloc[0]
+    assert serana["base_id"] == "002B6C" and serana["tts_service"] == "xvasynth" and serana["voice_effect"] == "ghost"
+    inigo = merged.loc[merged["name"] == "Inigo"].iloc[0]
+    assert inigo["tts_service"] == "Inworld" and inigo["bio"] == "Blue cat."

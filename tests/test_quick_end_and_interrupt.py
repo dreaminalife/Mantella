@@ -16,6 +16,7 @@ from src.config.config_loader import ConfigLoader
 from src.game_manager import GameStateManager
 from src.http.communication_constants import communication_constants as comm_consts
 from src.http.routes.mantella_route import mantella_route
+from src.llm.sentence import Sentence
 from tests.test_conversation_events_flow import HULDA, FakeGame, FakeMicrophone, FakeModel, manager  # noqa: F401 (the manager fixture)
 
 QUICK = 2.0 # Seconds: the hotkeys must act well before the model answers, which is never in these tests unless released
@@ -269,3 +270,42 @@ def test_an_interruption_with_nothing_to_interrupt_leaves_the_request_running(cl
     stuck.release.set()
     thread.join(5)
     assert result["reply"][comm_consts.KEY_REPLYTYPE] == comm_consts.KEY_REPLYTYPE_NPCTALK
+
+
+def test_playback_timer_starts_when_game_confirms_continue(game: FakeGame, model: SlowModel):
+    assert game.manager.player_input(player_line("Hello there."))[comm_consts.KEY_REPLYTYPE] == comm_consts.KEY_REPLYTYPE_NPCTALK
+    talk = game.manager._GameStateManager__talk
+    assert talk is not None
+
+    first_reply = game.manager.continue_conversation(game.continue_request())
+    assert first_reply[comm_consts.KEY_REPLYTYPE] == comm_consts.KEY_REPLYTYPE_NPCTALK
+    assert first_reply[comm_consts.KEY_REPLYTYPE_NPCTALK][comm_consts.KEY_ACTOR_LINETOSPEAK].strip() == "Aye, I saw that too."
+    sent_time = talk.last_sentence_start_time
+
+    # Simulate Skyrim spending time in WaitForNpcToFinishSpeaking / NpcSpeak before sending continue_conversation
+    time.sleep(0.06)
+    game.manager.continue_conversation(game.continue_request())
+    anchored_time = talk.last_sentence_start_time
+    assert anchored_time >= sent_time + 0.05
+
+    # Once anchored on that continue_conversation, a subsequent mark_playback_started without a new spoken line is a no-op
+    time.sleep(0.03)
+    talk.mark_playback_started()
+    assert talk.last_sentence_start_time == anchored_time
+
+
+def test_narrated_line_is_not_waited_for_twice(game: FakeGame, model: SlowModel, monkeypatch: pytest.MonkeyPatch):
+    # The game reads a narrated line out to the end before it sends continue_conversation, so the timer keeps running from when it was sent
+    monkeypatch.setattr(Sentence, "is_narration", property(lambda self: True))
+    assert game.manager.player_input(player_line("Hello there."))[comm_consts.KEY_REPLYTYPE] == comm_consts.KEY_REPLYTYPE_NPCTALK
+    talk = game.manager._GameStateManager__talk
+    assert talk is not None
+
+    first_reply = game.manager.continue_conversation(game.continue_request())
+    assert first_reply[comm_consts.KEY_REPLYTYPE] == comm_consts.KEY_REPLYTYPE_NPCTALK
+    assert first_reply[comm_consts.KEY_REPLYTYPE_NPCTALK][comm_consts.KEY_ACTOR_ISNARRATION] is True
+    sent_time = talk.last_sentence_start_time
+
+    time.sleep(0.06) # The game reads the line out
+    talk.mark_playback_started()
+    assert talk.last_sentence_start_time == sent_time
