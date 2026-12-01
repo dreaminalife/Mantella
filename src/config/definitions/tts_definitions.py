@@ -115,13 +115,13 @@ Your own voice setups are in this list too. The picked service's settings show b
 
     @staticmethod
     def get_tts_backup_service_config_value() -> ConfigValue:
-        description = """Speaks a line when Pocket TTS or one of your voice setups fails, for example when your internet drops or the program stops.
+        description = """Speaks a line when your voice service fails, for example when your internet drops or the program stops.
 The line is tried twice first. The NPC's voice changes for that one line instead of going silent.
-Piper, XTTS and xVASynth work as before: when one of them fails for an NPC, the TTS Service speaks the line."""
+When Piper, XTTS or xVASynth fails for an NPC who has their own voice service, the TTS Service tries the line first, then the backup."""
         options, enums = TTSDefinitions.voice_service_options(with_no_backup=True)
         return ConfigValueSelection("tts_backup_service", "Backup Voice Service", description, NO_BACKUP, options, enums,
                                     tags=[ConfigValueTag.share_row],
-                                    option_descriptions={NO_BACKUP: "No backup: a line that still fails after the two tries is skipped."})
+                                    option_descriptions={NO_BACKUP: "No backup: a line that still fails after the two tries shows as a subtitle, with no voice."})
 
     @staticmethod
     def get_service_volume_config_value(service: str) -> ConfigValue:

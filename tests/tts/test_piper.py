@@ -1,10 +1,21 @@
 import os
+from types import SimpleNamespace
 from src.tts.piper import Piper
 from src.tts.synthesization_options import SynthesizationOptions
 
 def test_piper_model_retrieval(piper: Piper):
     '''Test that at least the base Skyrim models are available'''
     assert len(piper._Piper__available_models) >= 68
+
+
+def test_piper_reads_custom_voice_first_then_advanced_voice_model(piper: Piper):
+    npc = SimpleNamespace(custom_voice="Female Sultry", advanced_voice_model="maleeventoned")
+    assert piper.named_voice(npc) == "Female Sultry"
+    npc.custom_voice = "alba" # a Pocket TTS voice: Piper has no model of that name
+    assert piper.named_voice(npc) == "maleeventoned"
+    npc.custom_voice = ""
+    assert piper.named_voice(npc) == "maleeventoned"
+    assert piper.named_voice(SimpleNamespace(advanced_voice_model="maleeventoned")) == "maleeventoned" # a character from before the column
 
 
 def test_select_voice_type(piper: Piper):

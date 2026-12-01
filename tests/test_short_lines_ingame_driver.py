@@ -2,6 +2,7 @@
 the parts of it that can go wrong without the game: its settings exist and leave the voice alone, the stand-in AI service gives the reply
 the player asked for, and the report reads the subtitles plugin's log right"""
 import os
+import re
 from datetime import datetime
 
 import pytest
@@ -10,7 +11,7 @@ from openai import OpenAI
 from src.config.config_loader import ConfigLoader
 from tests.ingame.actions.actions_ingame import MODEL
 from tests.ingame.short_lines import short_lines_ingame
-from tests.ingame.short_lines.short_lines_ingame import REPLIES, VOICE_KEYS, Replies, game_timeline, problems, settings_for_listening, start_stand_in
+from tests.ingame.short_lines.short_lines_ingame import MIN_WORDS, REPLIES, VOICE_KEYS, Replies, game_timeline, problems, settings_for_listening, start_stand_in
 from tests.ingame.talk_settings.talk_settings_ingame import write_settings
 
 
@@ -19,11 +20,20 @@ def test_every_setting_the_test_changes_exists(tmp_path):
     assert write_settings(os.path.join(tmp_path, "config.ini"), settings_for_listening(5124, "0")) == []
 
 
-def test_the_voice_stays_the_players_and_short_sentences_stay_alone():
+def test_the_voice_stays_the_players_and_the_other_settings_are_the_defaults():
     settings = settings_for_listening(5124, "0")
     assert not set(VOICE_KEYS) & set(settings)
-    assert settings["number_words_tts"] == "1"
+    assert settings["number_words_tts"] == "3"
     assert settings["wait_time_buffer"] == "0"
+
+
+@pytest.mark.parametrize("what, reply", REPLIES)
+def test_every_sentence_plays_as_its_own_line(what: str, reply: str):
+    """No sentence has fewer words than Number of Words TTS, so none is joined to the one next to it, and at most 4, Max Sentences per
+    Response's default"""
+    sentences = [s for s in re.split(r"(?<=[.?!])\s+", reply) if s]
+    assert len(sentences) <= 4
+    assert all(len(s.split()) >= MIN_WORDS for s in sentences), [s for s in sentences if len(s.split()) < MIN_WORDS]
 
 
 def test_a_typed_number_picks_that_reply_and_anything_else_the_next():

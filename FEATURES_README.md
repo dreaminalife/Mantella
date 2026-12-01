@@ -1423,6 +1423,7 @@ You set it in the character CSV, one row per NPC, with these columns:
 | `model` | The model name, as the service spells it, e.g. `deepseek/deepseek-v4-pro-0813` | The model this NPC talks with |
 | `tts_service` | `piper`, `xtts`, `xvasynth` (or `xva`), `pocket`, `elevenlabs` (or `11labs`), `inworld`, `heygen`, `qwen` (or `alibaba`), `boson` (or `higgs`), `iodine`, or the name of one of your [voice setups](#text-to-speech-services) | The voice service this NPC is voiced with. The **Bio Editor**'s **Voice service** list writes it for you |
 | `voice_effect` | The name of a [voice effect](#text-to-speech-services), e.g. `ghost`, or `none` | This NPC's voice effect, instead of the one their race gets. Only an effect ticked under **Voice Effects** is heard. The **Bio Editor**'s **Voice effect** list writes it for you |
+| `custom_voice` | A voice type that has a clip, e.g. `FemaleSultry`, or one of the service's own voices, e.g. `alba` for Pocket TTS | The voice this NPC speaks with instead of their own. Used by Pocket TTS, ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine and your voice setups. Piper uses it too when it has a voice of that name, and otherwise the `advanced_voice_model` column. XTTS uses only `advanced_voice_model` |
 
 Leave a cell empty to use your normal setting for that NPC.
 
@@ -1439,14 +1440,14 @@ Leave a cell empty to use your normal setting for that NPC.
 - Works without any switch, in every conversation, in Skyrim and Fallout 4.
 - The NPC's voice model columns are used as usual, now with that service. Make sure the service has a voice for them.
 - If the service fails or isn't set up, that line is voiced by your normal TTS service instead. A misspelled name is logged as an error and also falls back to your normal service.
-- A [voice setup](#text-to-speech-services) that fails is tried once more, then the **Backup Voice Service** speaks the line.
+- A [voice setup](#text-to-speech-services) that fails is tried once more, then the **Backup Voice Service** speaks the line. Piper, XTTS and xVASynth go to your normal service first, then to the backup.
 - Narration read by the narrator always uses your normal service.
 
 ### Where to find it
 
 **Large Language Model** tab → **Feature Toggles** → **Allow Per-Character LLM Overrides** (off by default). **Text-to-Speech** tab → **TTS Service** is the voice service everyone else uses.
 
-The columns go in the character CSV, or in a character override file (see [File structure & override system](#file-structure--override-system)). The base `skyrim_characters.csv` already has the first three. `voice_effect` works in an override file as it is; in a CSV of your own, add it as a column. It's used by Pocket TTS, ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine and your voice setups.
+The columns go in the character CSV, or in a character override file (see [File structure & override system](#file-structure--override-system)). The base `skyrim_characters.csv` already has the first three. `voice_effect` and `custom_voice` work in an override file as they are; in a CSV of your own, add them as columns. Both are used by Pocket TTS, ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine and your voice setups.
 
 ### Quick start
 
@@ -3756,7 +3757,7 @@ Their first line waits up to 10 seconds for those lines, so it's in their own vo
 <details>
 <summary>Which voice an NPC gets, in order</summary>
 
-1. A voice named for them in the `advanced_voice_model` column: a clip of that name, or a voice the program has itself.
+1. A voice named for them in the `custom_voice` column: a clip of that name, or a voice the service has itself. A voice setup for an XTTS server also uses the `advanced_voice_model` column, when the server has that voice.
 2. Their own clip, if they have one.
 3. Their voice type's clip.
 4. The clip of the voice type in their `skyrim_voice_folder` column, when their own voice type has no lines.
@@ -3852,11 +3853,11 @@ Setups are saved in `Documents\My Games\Mantella\voice_setups.json`, so you can 
 
 ### Backup voice and volume
 
-- **Backup Voice Service:** when a line fails (the program stopped, your internet dropped), Mantella tries once more, then the backup speaks it, so the NPC isn't silent. **None** at first: no backup, so a line that still fails is skipped. With one of the newer services as your TTS Service, the backup starts with the game, so it's ready.
+- **Backup Voice Service:** when a line fails (the program stopped, your internet dropped), Mantella tries once more, then the backup speaks it, so the NPC isn't silent. This works for every service, Piper, XTTS and xVASynth too. A line of one or two letters ("Ok", "Hm") isn't handed to the backup: if your service can't say it, it shows as a subtitle with no voice. **None** at first: no backup, so a line that still fails shows as a subtitle with no voice, and the conversation goes on. With one of the newer services as your TTS Service, the backup starts with the game, so it's ready.
 - **Talking speed:** Pocket TTS (next to its Volume), each online service (for each model) and each voice setup has its own, and each voice can have its own under **Pitch**. NPCs talk faster or slower at the same pitch, and their lips follow.
 - **Volume:** Pocket TTS, each online service and each voice setup has its own. Every line is first made as loud as Skyrim's own lines; 100% is as loud as the game, 150% louder, 50% quieter.
 - **Cleaner sound:** silence at the start and end of each line is cut, so replies start sooner and lips match better.
-- **Piper, XTTS and xVASynth** work as before. They don't use the backup, Fix Pronunciation, voice effects, Pitch or Volume (use Skyrim's Voice slider).
+- **Piper, XTTS and xVASynth** work as before. They don't use Fix Pronunciation, voice effects, Pitch or Volume (use Skyrim's Voice slider).
 
 ### Fix Pronunciation
 

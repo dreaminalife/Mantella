@@ -142,6 +142,11 @@ class ClipVoiceService(TTSable):
         """Whether the service itself has a voice of this name (for a voice named in the character file)"""
         return False
 
+    def named_voice(self, character) -> str:
+        """The custom_voice column, not advanced_voice_model: that one names XTTS's own voices (NordFemaleCommoner), which no clip or
+        voice of these services is called, so the game was asked for clips of voices that don't exist"""
+        return file_value(getattr(character, "custom_voice", ""))
+
     def is_ready(self) -> bool:
         return True
 
@@ -285,23 +290,23 @@ class ClipVoiceService(TTSable):
             self._prepared.clear()
 
     def synthesize(self, voice: str, voiceline: str, in_game_voice: str, csv_in_game_voice: str, voice_accent: str, synth_options: SynthesizationOptions,
-                   advanced_voice_model: str | None = None, speaker: VoiceSpeaker | None = None, voice_text: str | None = None):
+                   named_voice: str | None = None, speaker: VoiceSpeaker | None = None, voice_text: str | None = None):
         """voice_text: the line with its sounds and directions ([laugh], [say angrily]). Said instead of the line when this service takes them"""
         self.spoke_in_game = True
         self._voice_text = voice_text
         if speaker is None: # narration, or a caller that only knows the voice names
             speaker = VoiceSpeaker(voice_type=in_game_voice or csv_in_game_voice, file_voice_type=file_value(csv_in_game_voice))
         self._clip_requests.collect() # clips the game delivered since the last line
-        self._pick = self.__wait_for_own_voice(speaker, advanced_voice_model, self.pick_voice(speaker, advanced_voice_model))
-        self.__ask_for_clips(speaker, advanced_voice_model, self._pick)
+        self._pick = self.__wait_for_own_voice(speaker, named_voice, self.pick_voice(speaker, named_voice))
+        self.__ask_for_clips(speaker, named_voice, self._pick)
         self._last_voice = self._pick.label # the voice is chosen here, so TTSable doesn't change it again
         self._effect = self._effects.choose(speaker)
         self._pitch = self.pitch_for(self._pick)
         log.debug(f"{self._info.name}: {speaker.name or 'narrator'} speaks with {self._pick.kind} '{self._pick.label}'"
                       + (f", voice effect {self._effect.name}" if self._effect else ""))
-        return super().synthesize(self._pick.label, voiceline, in_game_voice, csv_in_game_voice, voice_accent, synth_options, advanced_voice_model)
+        return super().synthesize(self._pick.label, voiceline, in_game_voice, csv_in_game_voice, voice_accent, synth_options, named_voice)
 
-    def get_ready_for(self, speaker: VoiceSpeaker, advanced_voice_model: str | None = None, make_ahead: bool = True,
+    def get_ready_for(self, speaker: VoiceSpeaker, named_voice: str | None = None, make_ahead: bool = True,
                       in_background: bool = False) -> None:
         """An NPC joined the conversation: clips they have none of yet are asked for now, so the request goes with this reply to the game
         and the clips arrive while the AI writes. *make_ahead*: their voice is made as soon as the clips arrive, so their first line
@@ -309,22 +314,22 @@ class ClipVoiceService(TTSable):
         if not self.clones_voices:
             return
         self._clip_requests.collect()
-        self.__ask_for_clips(speaker, advanced_voice_model, self.pick_voice(speaker, advanced_voice_model))
+        self.__ask_for_clips(speaker, named_voice, self.pick_voice(speaker, named_voice))
         if make_ahead:
-            self._preparation.make_soon(self, speaker, advanced_voice_model, in_background)
+            self._preparation.make_soon(self, speaker, named_voice, in_background)
 
-    def __ask_for_clips(self, speaker: VoiceSpeaker, advanced_voice_model: str | None, pick: VoicePick) -> None:
+    def __ask_for_clips(self, speaker: VoiceSpeaker, named_voice: str | None, pick: VoicePick) -> None:
         """No clip yet: asked for, and a line before it comes uses a stand-in. Also notices a changed game line, once per run, and asks for
         more lines for a voice shorter than this service wants"""
         if pick.kind != NAMED and self.clones_voices:
-            named = file_value(advanced_voice_model)
+            named = file_value(named_voice)
             count = self._info.clip_lines
             if named and not self.has_voice(named):
                 self._clip_requests.ask_for(named, count=count) # a voice type named for them in the character file, with no clip yet
             self._clip_requests.ask_for(speaker.voice_type, speaker.plugin, speaker.local_id, speaker.name, stand_ins=speaker.stand_ins(), count=count)
         self._top_up(pick)
 
-    def __wait_for_own_voice(self, speaker: VoiceSpeaker, advanced_voice_model: str | None, pick: VoicePick) -> VoicePick:
+    def __wait_for_own_voice(self, speaker: VoiceSpeaker, named_voice: str | None, pick: VoicePick) -> VoicePick:
         """A stand-in while the NPC's own clips are on their way from the game: the line waits for them, up to FIRST_LINE_WAIT_SECONDS.
         Only for clips already handed to the game (asked for when the NPC joined), and each request is waited for once, so a voice
         whose clips don't come holds up one line at most. Ends at once when Mantella stops the reply (stop_waiting)"""
@@ -337,13 +342,13 @@ class ClipVoiceService(TTSable):
         stopped = getattr(self, "stop_waiting", None) or (lambda: False)
         try:
             while pick.kind in STAND_INS:
-                on_the_way = self._clip_requests.on_the_way(self.__better_voices(speaker, advanced_voice_model, pick))
+                on_the_way = self._clip_requests.on_the_way(self.__better_voices(speaker, named_voice, pick))
                 left = started + FIRST_LINE_WAIT_SECONDS - time.monotonic()
                 if not on_the_way or left <= 0 or stopped():
                     break
                 waited += [r for r in on_the_way if r not in waited]
                 self._clip_requests.wait_for_delivery(min(left, LOOK_SECONDS))
-                pick = self.pick_voice(speaker, advanced_voice_model)
+                pick = self.pick_voice(speaker, named_voice)
         finally:
             self._clip_requests.waited_for(waited)
         if waited:
@@ -354,10 +359,10 @@ class ClipVoiceService(TTSable):
         return pick
 
     @staticmethod
-    def __better_voices(speaker: VoiceSpeaker, advanced_voice_model: str | None, pick: VoicePick) -> list[str]:
+    def __better_voices(speaker: VoiceSpeaker, named_voice: str | None, pick: VoicePick) -> list[str]:
         """The voices the game may still bring that the NPC would speak with instead of the stand-in *pick*: the one named for them,
         their voice type, then the stand-ins before *pick*"""
-        names = [file_value(advanced_voice_model), speaker.voice_type or ""]
+        names = [file_value(named_voice), speaker.voice_type or ""]
         for stand_in in speaker.stand_ins():
             if pick.clip_path and voice_key(stand_in) == pick.key:
                 break
@@ -401,10 +406,10 @@ class ClipVoiceService(TTSable):
         except Exception as e:
             log.warning(f"Could not change the line's pitch, voice effect or volume: {e}. It plays as it is.")
 
-    def change_voice(self, voice: str, in_game_voice: str | None = None, csv_in_game_voice: str | None = None, advanced_voice_model: str | None = None,
+    def change_voice(self, voice: str, in_game_voice: str | None = None, csv_in_game_voice: str | None = None, named_voice: str | None = None,
                      voice_accent: str | None = None, voice_gender: int | None = None, voice_race: str | None = None):
         """Getting a voice ready ahead of an NPC's first line"""
-        pick = self.pick_voice(VoiceSpeaker(gender=voice_gender, race=voice_race, voice_type=in_game_voice or csv_in_game_voice), advanced_voice_model)
+        pick = self.pick_voice(VoiceSpeaker(gender=voice_gender, race=voice_race, voice_type=in_game_voice or csv_in_game_voice), named_voice)
         if pick.kind in STAND_INS and not self._clip_requests.voice_type_settled(in_game_voice or csv_in_game_voice):
             return # their own clips are on the way: their voice is made when they arrive (get_ready_for), not the stand-in's
         try:

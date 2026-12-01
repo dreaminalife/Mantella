@@ -1765,6 +1765,7 @@ class GameStateManager:
             local_id: str = f"{int(json[comm_consts.KEY_ACTOR_LOCALID]) & 0xFFFFFF:08X}" if plugin and json.get(comm_consts.KEY_ACTOR_LOCALID) else ""
             is_ghost: bool = bool(json.get(comm_consts.KEY_ACTOR_ISGHOST, False))
             voice_effect: str = ""
+            custom_voice: str = ""
             if self.__talk and self.__talk.contains_character(ref_id) and not (self.__reload_present_npcs and not is_player_character):
                 already_loaded_character: Character | None = self.__talk.get_character(ref_id)
                 if already_loaded_character:
@@ -1776,6 +1777,7 @@ class GameStateManager:
                     voice_accent = already_loaded_character.voice_accent
                     tts_service = getattr(already_loaded_character, 'tts_service', "")
                     voice_effect = getattr(already_loaded_character, 'voice_effect', "")
+                    custom_voice = getattr(already_loaded_character, 'custom_voice', "")
                     llm_service = already_loaded_character.llm_service
                     llm_model = already_loaded_character.llm_model
                     is_generic_npc = already_loaded_character.is_generic_npc
@@ -1797,6 +1799,7 @@ class GameStateManager:
                 voice_accent = external_info.voice_accent
                 tts_service = getattr(external_info, 'tts_service', "")
                 voice_effect = getattr(external_info, 'voice_effect', "")
+                custom_voice = getattr(external_info, 'custom_voice', "")
                 llm_service = external_info.llm_service
                 llm_model = external_info.llm_model
                 is_generic_npc = external_info.is_generic_npc
@@ -1836,7 +1839,8 @@ class GameStateManager:
                             plugin,
                             local_id,
                             is_ghost,
-                            voice_effect)
+                            voice_effect,
+                            custom_voice)
         except CharacterDoesNotExist:                 
             log.info('Restarting...')
             return None 
@@ -1882,8 +1886,8 @@ class GameStateManager:
                     character_to_talk.tts_voice_model, 
                     character_to_talk.in_game_voice_model, 
                     character_to_talk.csv_in_game_voice_model, 
-                    character_to_talk.advanced_voice_model, 
-                    character_to_talk.voice_accent, 
+                    self.__talk.output_manager.tts.named_voice(character_to_talk),
+                    character_to_talk.voice_accent,
                     voice_gender=character_to_talk.gender, 
                     voice_race=character_to_talk.race
                 )

@@ -1,6 +1,6 @@
 """Choosing an NPC's voice, in one order for every service that copies voices:
 
-1. a voice named for the NPC in the character file (its advanced_voice_model column)
+1. a voice named for the NPC in the character file (its custom_voice column; an XTTS-style voice setup also reads advanced_voice_model)
 2. the NPC's own clip
 3. their voice type's clip
 4. the clip of the voice type in their character file (its skyrim_voice_folder or voice_model column), for an NPC whose own voice type
@@ -135,7 +135,7 @@ class VoicePicker:
 
     def pick(self, speaker: VoiceSpeaker | None, named_voice: str | None = None) -> VoicePick:
         speaker = speaker or VoiceSpeaker()
-        named_voice = file_value(named_voice) # an empty advanced_voice_model cell can still come as nan
+        named_voice = file_value(named_voice) # an empty custom_voice cell can still come as nan
         if named_voice:
             clip = self.__clips.voice_type_clip(named_voice)
             if clip:

@@ -24,7 +24,7 @@ from src.games import new_npc_bios
 REQUIRED_COLUMNS = ["name", "base_id", "race", "bio"]
 KEY_COLUMNS = ("name", "base_id", "race")
 # Columns an override file may bring even when the base CSV lacks them (e.g. voice_effect in Skyrim, tts_service in Fallout 4)
-EXTRA_OVERRIDE_COLUMNS = ("bio", "ref_id", "tags", "tags_overwrite", "voice_effect", "tts_service", "llm_service", "model")
+EXTRA_OVERRIDE_COLUMNS = ("bio", "ref_id", "tags", "tags_overwrite", "voice_effect", "custom_voice", "tts_service", "llm_service", "model")
 # A JSON entry only ever got these of the other cells written (a CSV row gets all of them), as before
 JSON_CELLS = ("ref_id", "tags_overwrite", "voice_effect", "tts_service")
 

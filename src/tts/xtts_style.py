@@ -13,7 +13,7 @@ import requests
 
 from src.tts.clip_service import ClipVoiceService
 from src.tts.registry import VoiceServiceInfo
-from src.tts.voice_picker import VoicePick
+from src.tts.voice_picker import VoicePick, file_value
 from src.tts.voice_setups import CLIP_PATH
 from src.voice_clips.clip_store import voice_key
 from src.logs.log_topic import LogTopic
@@ -54,6 +54,14 @@ class XTTSStyleService(ClipVoiceService):
 
     def has_voice(self, name: str) -> bool:
         return voice_key(name) in self.program_voices()
+
+    def named_voice(self, character) -> str:
+        """custom_voice, else advanced_voice_model when the program has that voice: an XTTS server has the voices that column names"""
+        custom = super().named_voice(character)
+        if custom:
+            return custom
+        advanced = file_value(getattr(character, "advanced_voice_model", ""))
+        return advanced if advanced and self.has_voice(advanced) else ""
 
     def prepare_voice(self, pick: VoicePick) -> str:
         if pick.clip_path and self._setup.get("clip_mode") == CLIP_PATH:

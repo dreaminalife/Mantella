@@ -1,10 +1,10 @@
-"""In-game listening test for very short lines between longer ones. A player reported that when an NPC says a very short sentence (e.g.
-"Sleep well?") between two longer ones, the longer line before it is heard a second time, and then the next line plays as usual.
+"""In-game listening test for short lines between longer ones. A player reported that after an NPC says a short sentence ("No, she
+doesn't."), the longer line after it is heard twice, and then the next line plays as usual.
 
 You talk to an NPC yourself, and each of your lines gets one of the replies below, voiced with your own voice settings. Type a reply's
-number to hear that one (e.g. "1"), anything else to get the next one in order. Each sentence is its own line: Number of Words TTS is 1
-for the test, so short sentences aren't joined to the ones next to them. Wait Time Buffer is Mantella's default, 0 (--wait-time-buffer to
-try another value).
+number to hear that one (e.g. "1"), anything else to get the next one in order. Each sentence is its own line: Number of Words TTS is
+Mantella's default, 3, for the test, and the short sentences have 3 words, so none are joined to the ones next to them. Wait Time Buffer is
+Mantella's default, 0 (--wait-time-buffer to try another value).
 
 So nothing goes to a real AI service, MantellaSoftware talks to a stand-in on this PC that answers with these replies. Conversation
 summaries are off, so the NPC doesn't remember the test.
@@ -36,26 +36,28 @@ BACKUP_FILE = "config.ini.bak-short-lines-test" # In Mantella's folder: your con
 START_FILE = "short_lines_test_start.txt" # In Mantella's folder: when the run started
 STAND_IN_LOG = "short_lines_test_stand_in.log" # In Mantella's folder: which reply each of your lines got
 
-# (what it tries, the reply). Each sentence is one line in the game. At most 4 sentences, Max Sentences per Response's default
+# (what it tries, the reply). Each sentence is one line in the game. The short ones have 3 words, the fewest that Number of Words TTS's
+# default (3) lets play on their own. At most 4 sentences, Max Sentences per Response's default
 REPLIES: list[tuple[str, str]] = [
-    ("long, short, long (the reported case)",
-     "I spent the whole morning hauling firewood up from the river, and my arms still ache from every single trip. Sleep well? "
+    ("long, short, long, long (the reported case)",
+     "You keep telling me she will understand, but you have never once met the woman. No, she doesn't. "
+     "So let's stop dressing it up in words and get on with it. The box, patron, before I lose my patience entirely."),
+    ("long, short, long",
+     "I spent the whole morning hauling firewood up from the river, and my arms still ache from every single trip. Did you sleep? "
      "I hope so, because tomorrow we have an even longer walk ahead of us than today."),
     ("long, two short, long",
-     "The merchants in the market were arguing about the price of salt again when I passed through this morning. Really? Yes. "
-     "They say the caravans from Riften stopped coming once the bandits took the old fort by the lake."),
-    ("long, one word, long",
-     "My brother once tried to climb the Throat of the World with nothing but a loaf of bread and a borrowed cloak. Fool. "
-     "He came back three days later with frostbite and a story he still tells at every single feast."),
+     "The merchants in the market were arguing about the price of salt again when I passed through this morning. Are you sure? "
+     "Yes, I am. They say the caravans from Riften stopped coming once the bandits took the old fort by the lake."),
     ("long, then short at the end",
-     "You know, for someone who claims to be in a hurry, you certainly spend a lot of time standing around talking to me. Well?"),
+     "You know, for someone who claims to be in a hurry, you certainly spend a lot of time standing around talking to me. Well, go on."),
     ("short, then long",
-     "Hmm. I suppose I could tell you about the time the Jarl's steward lost the keys to the treasury and blamed it on a cat."),
+     "Let me think. I suppose I could tell you about the time the Jarl's steward lost the keys to the treasury and blamed it on a cat."),
     ("only short",
-     "Of course."),
+     "Of course, friend."),
     ("short lines in a row, then long",
-     "Wait. Listen. Did you hear that? Something is moving out there in the dark, just beyond the light of the fire."),
+     "Wait, listen closely. Did you hear? Something is moving out there in the dark, just beyond the light of the fire."),
 ]
+MIN_WORDS = 3 # Number of Words TTS for the test: Mantella's default
 
 # The test's settings: every model is the stand-in (as in the actions test), but the voice stays yours
 VOICE_KEYS = ("tts_service", "xtts_url", "lip_generation")
@@ -63,7 +65,7 @@ VOICE_KEYS = ("tts_service", "xtts_url", "lip_generation")
 
 def settings_for_listening(port: int, wait_time_buffer: str) -> dict[str, str]:
     settings = {key: value for key, value in settings_for_test(port).items() if key not in VOICE_KEYS}
-    settings.update({"number_words_tts": "1", "wait_time_buffer": wait_time_buffer, "max_response_sentences_single": "4",
+    settings.update({"number_words_tts": str(MIN_WORDS), "wait_time_buffer": wait_time_buffer, "max_response_sentences_single": "4",
                      "drop_last_sentences_single": "0"})
     return settings
 
@@ -295,7 +297,7 @@ def run(mantella_folder: str, subtitles_log: str, port: int, wait_time_buffer: s
     setup(mantella_folder, port, wait_time_buffer)
     menu ="\n".join(f"       {i}. {what}" for i, (what, _reply) in enumerate(REPLIES, start=1))
     print(f"""Saved your config.ini as {BACKUP_FILE} and pointed every model at the stand-in AI service (port {port}), which is now running.
-Your voice settings stay as they are. Number of Words TTS is 1 and Wait Time Buffer {wait_time_buffer} for the test.
+Your voice settings stay as they are. Number of Words TTS is {MIN_WORDS} and Wait Time Buffer {wait_time_buffer} for the test.
 Now:
   1. Start Mantella, or restart it if it is running, so it reads the test's settings.
   2. Load a save and talk to a named NPC who has a bio, e.g. Hulda in Whiterun's Bannered Mare (console: player.moveto 1A66E).

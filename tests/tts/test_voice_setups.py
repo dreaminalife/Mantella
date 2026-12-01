@@ -1,5 +1,6 @@
 import json
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -189,6 +190,24 @@ def test_xtts_style_sends_the_same_request_as_mantellas_xtts(voice_config, tmp_p
         assert service.has_voice("Serana") and not service.has_voice("Lydia")
         service.voice_into("Hi.", service.pick_voice(VoiceSpeaker(voice_type="MaleNord"), named_voice="Serana"), str(tmp_path / "a.wav"))
     assert server.requests[0] == {"text": "Hi.", "speaker_wav": "Serana", "language": "en"}
+
+
+def test_xtts_style_reads_custom_voice_then_an_advanced_voice_model_the_server_has(voice_config):
+    """advanced_voice_model was made for XTTS, so an XTTS server has its voices: an XTTS-style setup still reads it, after custom_voice"""
+    with FakeVoiceServer("xtts", speakers=["nordfemalecommoner", "serana"]) as server:
+        info = vs.to_service_info(vs.normalized(a_setup(style=vs.XTTS, url=server.url, clip_field="", clip_mode=vs.CLIP_NAME)))
+        service = XTTSStyleService(voice_config, info)
+        assert service.named_voice(SimpleNamespace(custom_voice="Serana", advanced_voice_model="NordFemaleCommoner")) == "Serana"
+        assert service.named_voice(SimpleNamespace(custom_voice="", advanced_voice_model="NordFemaleCommoner")) == "NordFemaleCommoner"
+        assert service.named_voice(SimpleNamespace(custom_voice="nan", advanced_voice_model="LydiaUniqueReworked")) == "" # not on this server
+
+
+def test_a_voice_setup_reads_custom_voice_not_advanced_voice_model(voice_config):
+    """advanced_voice_model names XTTS's voices (NordFemaleCommoner): no clip or voice of the other services is called that"""
+    service = OpenAIStyleService(voice_config, vs.to_service_info(vs.normalized(a_setup())))
+    assert service.named_voice(SimpleNamespace(custom_voice="FemaleSultry", advanced_voice_model="NordFemaleCommoner")) == "FemaleSultry"
+    assert service.named_voice(SimpleNamespace(custom_voice="", advanced_voice_model="NordFemaleCommoner")) == ""
+    assert service.named_voice(SimpleNamespace(advanced_voice_model="NordFemaleCommoner")) == "" # a character from before the column
 
 
 def test_xtts_style_hands_over_the_clips_place_when_asked(voice_config, tmp_path):

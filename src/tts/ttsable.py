@@ -148,6 +148,12 @@ class TTSable(ABC):
         return final_voiceline_file
 
 
+    def named_voice(self, character) -> str:
+        """The voice the character file names for this NPC, passed on as advanced_voice_model. Piper and XTTS read the advanced_voice_model
+        column, as before (xVASynth ignores it); the services that copy voices read custom_voice instead (ClipVoiceService)"""
+        return getattr(character, "advanced_voice_model", "") or ""
+
+
     @abstractmethod
     @utils.time_it
     def change_voice(self, voice: str, in_game_voice: str | None = None, csv_in_game_voice: str | None = None, advanced_voice_model: str | None = None, voice_accent: str | None = None, voice_gender: int | None = None, voice_race: str | None = None):

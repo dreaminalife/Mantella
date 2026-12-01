@@ -9,6 +9,7 @@ import sys
 from threading import Thread
 from queue import Queue, Empty
 from src.tts.synthesization_options import SynthesizationOptions
+from src.tts.voice_picker import file_value
 from src.games.gameable import Gameable
 from pathlib import Path
 from src.logs.log_topic import LogTopic
@@ -49,6 +50,15 @@ class Piper(TTSable):
         self._check_if_piper_is_running()
 
         self.__available_models = self.get_available_models(self.__models_path)
+
+
+    def named_voice(self, character) -> str:
+        """custom_voice first, when Piper has a model of that name, else advanced_voice_model as before. A custom_voice Piper has
+        no model for (a Pocket TTS voice) doesn't hide the advanced_voice_model one"""
+        custom = file_value(getattr(character, "custom_voice", ""))
+        if custom and custom.lower().replace(' ', '') in self.__available_models:
+            return custom
+        return super().named_voice(character)
 
 
     @utils.time_it

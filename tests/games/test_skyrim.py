@@ -139,6 +139,22 @@ def test_apply_character_overrides_csv_modify(tmp_path, skyrim_test_config: Conf
     assert match.iloc[0]['skyrim_voice_folder'] == "FemaleEvenToned"
 
 
+@pytest.mark.parametrize("extension", ["csv", "json"])
+def test_an_override_file_sets_an_npcs_custom_voice(tmp_path, skyrim_test_config: ConfigLoader, extension: str):
+    """custom_voice isn't in the base file: an override file brings it, and advanced_voice_model stays as it was"""
+    override_dir = tmp_path / "SKSE" / "Plugins" / "MantellaSoftware" / "data" / "skyrim" / "character_overrides"
+    override_dir.mkdir(parents=True, exist_ok=True)
+    if extension == "csv":
+        (override_dir / "custom_voice.csv").write_text("name,base_id,race,custom_voice\nLydia,0A2C8E,Nord,FemaleSultry")
+    else:
+        (override_dir / "custom_voice.json").write_text(json.dumps({"name": "Lydia", "base_id": "0A2C8E", "race": "Nord", "custom_voice": "FemaleSultry"}))
+
+    info = Skyrim(skyrim_test_config).load_external_character_info(base_id='0A2C8E', name='Lydia', race='[Race <NordRace (00013746)>]', gender=1,
+                                                                    ingame_voice_model='[VoiceType <FemaleEvenToned (00013ADD)>]')
+    assert info.custom_voice == "FemaleSultry"
+    assert info.advanced_voice_model == "LydiaUniqueReworked"
+
+
 def test_modify_sentence_text_for_game(skyrim: Skyrim):
     """Test text modification for Skyrim's character limit"""
     # Test with short text (under limit)
@@ -284,6 +300,7 @@ def test_load_external_character_info(skyrim: Skyrim):
     assert info.tts_voice_model == "FemaleEvenToned"
     assert info.csv_in_game_voice_model == "FemaleEvenToned"
     assert info.advanced_voice_model == "LydiaUniqueReworked"
+    assert info.custom_voice == "" # the base file has no custom_voice column: it's added empty
     assert info.voice_accent == "en"
     assert "I am sworn to carry your burdens" in info.bio
     

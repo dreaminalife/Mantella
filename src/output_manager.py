@@ -530,8 +530,9 @@ class ChatManager:
                     voices_log.warning(f"Could not stop a voice service: {e}")
 
     def start_backup_voice_service(self) -> None:
-        """When the game starts: the Backup Voice Service starts too when the TTS Service would hand lines to it, so it is ready
-        the moment a line fails, instead of starting while the NPC waits"""
+        """When the game starts: the Backup Voice Service starts too when the TTS Service is a newer one, which can lose its connection,
+        so it is ready the moment a line fails, instead of starting while the NPC waits. With Piper, XTTS or xVASynth, which rarely fail,
+        it starts the first time a line needs it"""
         backup = voice_services.find(getattr(self.__config, 'tts_backup_service_name', None))
         if backup is None or not isinstance(self.__tts, ClipVoiceService) or self.__running_tts(backup) is not None:
             return
@@ -550,21 +551,21 @@ class ChatManager:
                 service = self._parse_tts_service_str(getattr(character, 'tts_service', None) or "")
                 instance = self.__running_tts(service) if service is not None else self.__tts
                 if isinstance(instance, ClipVoiceService):
-                    instance.get_ready_for(VoiceSpeaker.from_character(character), character.advanced_voice_model,
+                    instance.get_ready_for(VoiceSpeaker.from_character(character), instance.named_voice(character),
                                            make_ahead=one_on_one or not instance.info.runs_online, in_background=not one_on_one)
             except Exception as e:
                 voices_log.warning(f"Could not get {character.name}'s voice ready: {e}")
 
-    def __voice_chain(self, first: TTSable) -> list[TTSable | VoiceServiceInfo]:
+    def __voice_chain(self, first: TTSable, with_backup: bool = True) -> list[TTSable | VoiceServiceInfo]:
         """Who speaks a line, in order, when the one before fails.
-        A newer service or voice setup goes to the Backup Voice Service. Piper, XTTS and xVASynth keep the old way: an NPC's own one goes to the TTS Service.
-        A backup that isn't running yet (an NPC's own newer service, with Piper, XTTS or xVASynth as the TTS Service) stays a name,
-        so it starts only when a line gets to it"""
+        A newer service or voice setup goes to the Backup Voice Service. An NPC's own Piper, XTTS or xVASynth goes to the TTS Service first, as it
+        always did, then to the backup. A backup that isn't running yet stays a name, so it starts only when a line gets to it.
+        *with_backup*: False for a line too short to change voices for (VERY_SHORT_LINE)"""
         chain: list[TTSable | VoiceServiceInfo] = [first]
         if not isinstance(first, ClipVoiceService) and first is not self.__tts:
             chain.append(self.__tts)
-        backup = voice_services.find(getattr(self.__config, 'tts_backup_service_name', None))
-        if isinstance(chain[-1], ClipVoiceService) and backup is not None:
+        backup = voice_services.find(getattr(self.__config, 'tts_backup_service_name', None)) if with_backup else None
+        if backup is not None:
             running = self.__running_tts(backup)
             if running is None:
                 chain.append(backup)
@@ -627,8 +628,8 @@ class ChatManager:
         """voice_text: the line with its sounds and directions ([laugh]), for a voice service that takes them"""
         if isinstance(instance, ClipVoiceService):
             return instance.synthesize(character.tts_voice_model, text, character.in_game_voice_model, character.csv_in_game_voice_model, character.voice_accent, synth_options,
-                                       character.advanced_voice_model, speaker=VoiceSpeaker.from_character(character), voice_text=voice_text)
-        return instance.synthesize(character.tts_voice_model, text, character.in_game_voice_model, character.csv_in_game_voice_model, character.voice_accent, synth_options, character.advanced_voice_model)
+                                       instance.named_voice(character), speaker=VoiceSpeaker.from_character(character), voice_text=voice_text)
+        return instance.synthesize(character.tts_voice_model, text, character.in_game_voice_model, character.csv_in_game_voice_model, character.voice_accent, synth_options, instance.named_voice(character))
 
     def speak_test_line(self, service_name: str, voice_type: str, text: str, use_word_lists: bool = True, as_heard: bool = True,
                         ipa_word: tuple[str, str] | None = None) -> str:
@@ -664,6 +665,40 @@ class ChatManager:
         with self.__tts_access_lock:
             return voice_from_clip(instance, service_name, pick, text)
 
+    @staticmethod
+    def has_words(text: str) -> bool:
+        """A letter or number in any language: "..." and "—" have none"""
+        return any(character.isalnum() for character in text)
+
+    VERY_SHORT_LINE = 3 # characters: a shorter line ("Ok", "Hm") isn't handed to the Backup Voice Service
+    SILENT_SECONDS_PER_WORD = 0.4 # about how long a word takes to say, for a line shown with no voice
+    SILENT_LINE_LEAST_SECONDS = 2.0
+    LETTERS_PER_WORD = 6 # for languages written without spaces (Chinese, Japanese, Thai): about one word per 6 letters
+
+    @classmethod
+    def spoken_words(cls, text: str) -> float:
+        """About how many words *text* has when said. Languages without spaces between words count by their letters, a Chinese or
+        Japanese character as two, since each says more. For languages with spaces, it stays the number of words"""
+        letters = sum(2 if unicodedata.east_asian_width(character) in ("W", "F") else 1 for character in text if character.isalnum())
+        return max(len(text.split()), letters / cls.LETTERS_PER_WORD)
+
+    @classmethod
+    def silent_line(cls, text: str) -> tuple[str, float]:
+        """A silent sound file about as long as *text* takes to say, for a line no voice service could speak: the game shows its
+        subtitle that long and the conversation goes on. Returns the file and its length in seconds"""
+        seconds = round(max(cls.SILENT_LINE_LEAST_SECONDS, cls.spoken_words(text) * cls.SILENT_SECONDS_PER_WORD) * 2) / 2 # to half a second, so files are reused
+        path = os.path.join(os.getenv('TMP') or ".", "voicelines", f"silent_{int(seconds * 10)}.wav")
+        if not os.path.exists(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            rate = 22050
+            with wave.open(f"{path}.part", "wb") as wav_file:
+                wav_file.setnchannels(1)
+                wav_file.setsampwidth(2)
+                wav_file.setframerate(rate)
+                wav_file.writeframes(b"\x00\x00" * int(rate * seconds))
+            os.replace(f"{path}.part", path)
+        return path, seconds
+
     @utils.time_it
     def generate_sentence(self, content: SentenceContent) -> Sentence:
         """Generates the audio for a text and returns the corresponding sentence
@@ -680,18 +715,29 @@ class ChatManager:
         character_to_talk = content.speaker
         text = ' ' + content.text + ' '
         
-        # Check for short voicelines before sending to TTS
-        if len(content.text.strip()) < 3:
-            voices_log.debug(f"Skipping TTS for voiceline that is too-short: '{content.text.strip()}'")
-            # Return a sentence object without audio - skipping TTS entirely. Its actions still go to the game: a reply can be only "Barter:"
+        if not content.text.strip():
+            # Nothing to say: only its actions go to the game (a reply can be only "Barter:")
             return Sentence(SentenceContent(character_to_talk, text, content.sentence_type, True, content.actions), "", 0)
+        if not self.has_words(content.text):
+            # "..." or "?": a voice service can't say it (Piper waits for a sound that never comes). It shows with no voice: with no sound
+            # file at all, the game would play an old line in its place
+            voices_log.debug(f"Not voicing a line with no words: '{content.text.strip()}'")
+            try:
+                silent_file, seconds = self.silent_line(content.text)
+            except Exception as e:
+                voices_log.warning(f"Could not make a silent stand-in for '{content.text.strip()}': {e}")
+                silent_file, seconds = "", 0
+            return Sentence(SentenceContent(character_to_talk, text, content.sentence_type, content.is_system_generated_sentence, content.actions), silent_file, seconds)
+        # A line of one or two letters ("Ok", "Hm") is spoken like any other, but not by the Backup Voice Service: if the voice service
+        # can't say it, it shows with no voice rather than the NPC's voice changing for one word
+        with_backup = len(content.text.strip()) >= self.VERY_SHORT_LINE
 
         with self.__tts_access_lock:
             try:
                 if self.__config.narration_handling == NarrationHandlingEnum.USE_NARRATOR and content.sentence_type == SentenceTypeEnum.NARRATION:
                     synth_options = SynthesizationOptions(False, self.__is_first_sentence)
                     narrator_voice = self.__config.narrator_voice
-                    chain = self.__voice_chain(self.__tts)
+                    chain = self.__voice_chain(self.__tts, with_backup)
                     audio_file, speaker = self.__speak_with_chain(chain,
                         lambda tts: tts.synthesize(narrator_voice, text, narrator_voice, narrator_voice, "en", synth_options, narrator_voice))
                     self.__log_voice("narration", chain, speaker)
@@ -708,17 +754,24 @@ class ChatManager:
 
                     # The NPC's own voice service first, then whoever speaks when it fails
                     first = self._get_or_create_tts(selected_tts_service) if selected_tts_service is not None else self.__tts
-                    chain = self.__voice_chain(first)
+                    chain = self.__voice_chain(first, with_backup)
                     audio_file, speaker = self.__speak_with_chain(chain,
                         lambda tts: self._speak_as_character(tts, character_to_talk, text, synth_options, content.voice_text))
                     if character_to_talk.name not in self.__logged_tts_characters: # once per NPC per response
                         self.__log_voice(character_to_talk.name, chain, speaker)
                         self.__logged_tts_characters.add(character_to_talk.name)
             except Exception as e:
+                # The line shows with no voice and the conversation goes on, instead of ending over one line
                 utils.play_error_sound()
-                error_text = f"Text-to-Speech Error: {e}"
-                voices_log.error(error_text)
-                return Sentence(SentenceContent(character_to_talk, text, content.sentence_type, True), "", 0, error_text)
+                try:
+                    silent_file, seconds = self.silent_line(content.text)
+                except Exception as silent_error:
+                    # Without a sound file the game would play an old line in its place, so the conversation ends, as it did before
+                    error_text = f"Text-to-Speech Error: {e}"
+                    voices_log.error(f"{error_text}. The silent stand-in line couldn't be made either ({silent_error}), so the conversation ends.")
+                    return Sentence(SentenceContent(character_to_talk, text, content.sentence_type, True), "", 0, error_text)
+                voices_log.error(f"Text-to-Speech Error: {e}. The line shows without a voice.")
+                return Sentence(SentenceContent(character_to_talk, text, content.sentence_type, content.is_system_generated_sentence, content.actions), silent_file, seconds)
             self.__is_first_sentence = False
             try:
                 duration = utils.get_audio_duration(audio_file)
@@ -738,6 +791,12 @@ class ChatManager:
             return
         if self.__config.narration_handling == NarrationHandlingEnum.CUT_NARRATIONS and parsed_sentence.sentence_type == SentenceTypeEnum.NARRATION:
             return
+        if not self.has_words(parsed_sentence.text):
+            # "..." or "—": nothing to say, and a voice service can't speak it (Piper waits for a sound that never comes). Its actions still go to the game
+            voices_log.debug(f"Skipping a line with no words: '{parsed_sentence.text.strip()}'")
+            if not parsed_sentence.actions:
+                return
+            parsed_sentence = SentenceContent(parsed_sentence.speaker, "", parsed_sentence.sentence_type, True, parsed_sentence.actions)
         ready_sentence = drop_buffer.push(parsed_sentence)
         if ready_sentence:
             blocking_queue.put(self.generate_sentence(ready_sentence))

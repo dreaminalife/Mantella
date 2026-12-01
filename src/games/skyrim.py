@@ -204,7 +204,8 @@ class Skyrim(Gameable):
         voice_accent_value = character_info.get('voice_accent', None)
         return external_character_info(name, is_generic_npc, expanded_bio, actor_voice_model_name, _filled(character_info['voice_model']), _filled(character_info['skyrim_voice_folder']),
                                        _filled(character_info['advanced_voice_model']), None if voice_accent_value is None else _filled(voice_accent_value),
-                                       tts_service_value, llm_service_value, llm_model_value, dynamic_tag_events=dynamic_tag_events, voice_effect=str(voice_effect_value).strip())
+                                       tts_service_value, llm_service_value, llm_model_value, dynamic_tag_events=dynamic_tag_events, voice_effect=str(voice_effect_value).strip(),
+                                       custom_voice=_filled(character_info.get('custom_voice', '')))
     
     @utils.time_it
     def find_best_voice_model(self, actor_race: str | None, actor_sex: int | None, ingame_voice_model: str, library_search:bool = True) -> str:

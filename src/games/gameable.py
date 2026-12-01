@@ -43,6 +43,8 @@ class Gameable(ABC):
         self._is_vr: bool = config.game.is_vr
         if "voice_effect" not in self.__character_df.columns: # so an override file can set it: one NPC's voice effect
             self.__character_df["voice_effect"] = ""
+        if "custom_voice" not in self.__character_df.columns: # so an override file can set it: the voice the voice services that copy voices use for one NPC
+            self.__character_df["custom_voice"] = ""
         self.__override_files_by_name: dict[str, list[str]] = {} # The override files that changed or added each NPC, by lower case name
         #Apply character overrides
         mod_overrides_folder = os.path.join(*[config.mod_path_base, self.extender_name, "Plugins","MantellaSoftware","data",f"{mantella_game_folder_path}","character_overrides"])
