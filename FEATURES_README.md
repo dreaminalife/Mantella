@@ -3656,15 +3656,17 @@ Our picks for the voice NPCs speak with (text-to-speech) and for hearing what yo
 
 Prices are the ones each service lists on its website, per million characters of text spoken (a conversation of 30 lines is about 3,000 characters). Checked in November 2026.
 
+**Our top picks online are HeyGen and Iodine.** Their voices are more expressive than Inworld's, and they're significantly cheaper.
+
 | Service | Our pick? | Where it runs | Price per 1M characters | Good to know |
 |---|---|---|---|---|
 | **Pocket TTS** | Our pick on your PC | Your PC, on the processor, so the graphics card stays free for Skyrim | Free | Light and sounds great. Needs a free Hugging Face sign-in once to clone voices (see [Text-to-Speech Services](#text-to-speech-services)). English, French, German, Portuguese, Italian, Spanish and Dutch |
-| **Inworld**, Model TTS-2 Flash | Our pick online | Online | $15 | Good enough for most players: good quality and much cheaper than ElevenLabs.|
-| **Inworld**, Model TTS-2 | Only if you want Directions | Online | $25 | In our tests it doesn't sound much better than TTS-2 Flash, but it supports **Directions** and three **Delivery** modes (Stable, Balanced, Creative) |
-| **HeyGen**, Model Turbo Free | Our pick online, until Nov 30, 2026 | Online | Free until Nov 30, 2026 | The most lively voices, with **Expressiveness** to set how lively (0 is flattest, 1 is HeyGen's own). Free accounts can clone 20 voices a day |
-| **HeyGen**, Model Turbo | Our pick online | Online | $8 | The most lively voices, with **Expressiveness** to set how lively. We prefer it for some NPCs |
-| **Iodine**, Model Iodine v2 | Our pick online | Online | About $7.50 | Among the liveliest voices. No free model, so every line costs. The most ways to set how a line is said: moods, directions, and styles on a few words, such as a whisper |
-| **Boson AI** | Our pick online | Online | $15 | A $10 trial credit you claim once. Also takes moods, such as `[angry]` |
+| **HeyGen**, Model Turbo | Highly recommended online | Online | $4 | The most lively voices, with **Expressiveness** to set how lively (0 is flattest, 1 is HeyGen's own). More expressive than Inworld, and significantly cheaper |
+| **HeyGen**, Model Turbo Free | Our pick online, until Nov 30, 2026 | Online | Free until Nov 30, 2026 | Same voices as Turbo. Free accounts can clone 20 voices a day |
+| **Iodine**, Model Iodine v2 | Highly recommended online | Online | About $7.50 | Among the liveliest voices, and the most ways to set how a line is said: moods, directions, and styles on a few words, such as a whisper. More expressive than Inworld, and significantly cheaper. No free model, so every line costs |
+| Boson AI | | Online | $15 | A $10 trial credit you claim once. Also takes moods, such as `[angry]` |
+| Inworld, Model TTS-2 Flash | | Online | $15 | Good quality and cheaper than ElevenLabs |
+| Inworld, Model TTS-2 | | Online | $25 | In our tests it doesn't sound much better than TTS-2 Flash, but it supports **Directions** and three **Delivery** modes (Stable, Balanced, Creative) |
 | ElevenLabs | | Online | $40 | Sounds the best, costs the most |
 | Qwen | | Online | $30 | **Directions** in English only |
 | Piper | | Your PC | Free | Doesn't clone voices. Comes with the original Mantella mod: keep it turned on, with Mantella Remake loading after it |

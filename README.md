@@ -230,7 +230,7 @@ Pocket TTS needs a free Hugging Face sign-in, done once:
 
 **Skipped the sign-in?** NPCs still talk, but each one gets one of a few built-in voices instead of their own.
 
-Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services such as Inworld and HeyGen.
+Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services. We highly recommend **HeyGen** and **Iodine**: more expressive than Inworld, and significantly cheaper.
 
 <details>
 <summary><b>Optional: Piper voices</b></summary>
