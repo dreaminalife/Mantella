@@ -39,17 +39,19 @@ HEYGEN_GROUP = "HeyGen"
 QWEN_GROUP = "Qwen"
 BOSON_GROUP = "Boson AI"
 IODINE_GROUP = "Iodine"
+OPENROUTER_GROUP = "OpenRouter"
 PIPER_PART = "Piper"
 XTTS_PART = "XTTS"
 XVASYNTH_PART = "xVASynth"
 VOICE_SETUPS_PART = "Your voice setups"
 # The online services' parts of the page: each has its own key panel
-ONLINE_SERVICE_GROUPS = (ELEVENLABS_GROUP, INWORLD_GROUP, HEYGEN_GROUP, QWEN_GROUP, BOSON_GROUP, IODINE_GROUP)
+ONLINE_SERVICE_GROUPS = (ELEVENLABS_GROUP, INWORLD_GROUP, HEYGEN_GROUP, QWEN_GROUP, BOSON_GROUP, IODINE_GROUP, OPENROUTER_GROUP)
 # The choices under Settings for, in their order: one part of the page each, shown one at a time
 SERVICE_PARTS = (POCKET_TTS_GROUP, *ONLINE_SERVICE_GROUPS, PIPER_PART, XTTS_PART, XVASYNTH_PART, VOICE_SETUPS_PART)
 # Each newer service's Volume (config.ini keeps it under [TTS]); it shows in that service's part of the page
 SERVICE_VOLUMES = {POCKET_TTS_GROUP: "pocket_tts_volume", ELEVENLABS_GROUP: "elevenlabs_volume", INWORLD_GROUP: "inworld_volume",
-                   HEYGEN_GROUP: "heygen_volume", QWEN_GROUP: "qwen_volume", BOSON_GROUP: "boson_volume", IODINE_GROUP: "iodine_volume"}
+                   HEYGEN_GROUP: "heygen_volume", QWEN_GROUP: "qwen_volume", BOSON_GROUP: "boson_volume", IODINE_GROUP: "iodine_volume",
+                   OPENROUTER_GROUP: "openrouter_volume"}
 
 
 def service_part_id(part: str) -> str:
@@ -107,7 +109,7 @@ If you have trouble installing the xVASynth version from Nexus, try installing i
 
 Support TTS service selection for each character. (for example, Xvasynth for Serana and Piper for the rest). Pick it in the Bio Editor's Voice service list, or add a column "tts_service" in the main/override CSV file. When leaving empty, use the default option (whichever is selected in the UI)
 
-Example values in the 'tts_service' column: 'piper', 'xtts', 'xvasynth', or 'xva' (both can refer to the Xvasynth), 'pocket tts', 'elevenlabs', 'inworld', 'heygen', 'qwen', 'boson', 'iodine', or the name of one of your voice setups.
+Example values in the 'tts_service' column: 'piper', 'xtts', 'xvasynth', or 'xva' (both can refer to the Xvasynth), 'pocket tts', 'elevenlabs', 'inworld', 'heygen', 'qwen', 'boson', 'iodine', 'openrouter', or the name of one of your voice setups.
 
 Your own voice setups are in this list too. The picked service's settings show below."""
         options, enums = TTSDefinitions.voice_service_options()
@@ -213,7 +215,8 @@ Every line is first made as loud as the game's own lines, then this is applied. 
     @staticmethod
     def get_online_service_config_values() -> list[ConfigValue]:
         """The settings shown in the online services' parts of the page, above their Volume"""
-        from src.tts import boson, heygen, inworld, iodine, qwen
+        from src.tts import boson, heygen, inworld, iodine, openrouter, qwen
+        from src.tts.model_catalog import OPENROUTER_MODELS
         from src.tts.voice_style import BOSON_EXPRESSIVENESS, HEYGEN_EXPRESSIVENESS, HEYGEN_SIMILARITY, INWORLD_DELIVERY, IODINE_TEMPERATURE
         # Only on a model that takes directions (not TTS-2 Flash): the page hides it with another model
         inworld_directions = TTSDefinitions.get_directions_config_value(inworld, INWORLD_GROUP, "NPCs say lines the way they feel: angrily, in a whisper, trembling.")
@@ -269,6 +272,13 @@ Every line is first made as loud as the game's own lines, then this is applied. 
             TTSDefinitions.get_extra_request_config_value(IODINE_GROUP),
             TTSDefinitions.get_model_settings_config_value(IODINE_GROUP),
             TTSDefinitions.get_model_list_config_value(IODINE_GROUP),
+            TTSDefinitions.get_service_model_config_value(OPENROUTER_GROUP, "The model OpenRouter speaks with. Any voice model OpenRouter has works: type its name, such as elevenlabs/eleven-v3, and press Add."),
+            TTSDefinitions.get_audio_tags_config_value(openrouter, OPENROUTER_GROUP, "NPCs laugh, sigh and gasp, and speak angrily, sadly or in a whisper, where it fits the line. Only on HeyGen's models."),
+            TTSDefinitions.get_speed_config_value(OPENROUTER_GROUP),
+            TTSDefinitions.get_extra_request_config_value(OPENROUTER_GROUP),
+            TTSDefinitions.get_model_settings_config_value(OPENROUTER_GROUP),
+            TTSDefinitions.get_model_list_config_value(OPENROUTER_GROUP),
+            ConfigValueString(OPENROUTER_MODELS.facts_setting, "OpenRouter's facts about added models", "Kept by Mantella.", "", is_hidden=True).in_folded_part(OPENROUTER_GROUP),
         ]
 
     @staticmethod

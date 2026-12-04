@@ -1,6 +1,7 @@
-"""The shared part of the online voice services that clone voices on the player's account (ElevenLabs, Inworld).
+"""The shared part of the online voice services.
 
-Each voice is cloned once from its chosen clips (as many as the service takes); the voice the service makes is remembered
+OnlineService: what every online service has (a key, a model, style settings, speaking paused for a while when the service can't speak).
+OnlineCloneService: the services that clone voices on the player's account (ElevenLabs, Inworld, HeyGen, ...). Each voice is cloned once from its chosen clips (as many as the service takes); the voice the service makes is remembered
 (online_voices.py) and every line uses it. Other clips chosen mean cloning again, and the old voice is deleted on the service. When the service refuses a new voice (its plan's limit, or a key that can't
 clone), Mantella says why, the backup service speaks that line, and NPCs without a cloned voice use the service's built-in voices.
 A service file only answers what differs: how to clone, delete, speak and check the key.
@@ -218,7 +219,9 @@ def merged(body: dict, extra: dict) -> dict:
     return found
 
 
-class OnlineCloneService(ClipVoiceService):
+class OnlineService(ClipVoiceService):
+    """What every online voice service has: a key, a model, style settings, and speaking paused for a while when the service can't
+    speak (no credit, a key it refuses, no connection), so the Backup Voice Service speaks meanwhile"""
     NAME = ""
     KEY_FILE = ""
     API_URL = ""
@@ -229,81 +232,67 @@ class OnlineCloneService(ClipVoiceService):
     WAIT_PER_CHARACTER = 0.04 # a longer line takes the service longer to make
     LONGEST_LINE_WAIT = 30.0
     LATE_LIMIT = 2 # lines in a row not answered in time before speaking is off for a while: one slow line can happen
-    _tidied: set[str] = set() # services whose voices left over from trying clips were deleted this run
 
     def __init__(self, config: ConfigLoader, info: VoiceServiceInfo) -> None:
-        self.__hashes: dict[tuple, str] = {}
         super().__init__(config, info)
         self.__key_lock = threading.Lock()
-        self.__key_saves = key_saves(self.KEY_FILE)
-        self.__key = read_key_file(self.KEY_FILE)
-        self._voices = cloned_voices(config.save_folder, self.NAME)
-        self.__refused: str | None = None # why cloning is off for a while
-        self.__refused_at = 0.0
+        self.__key_saves = self.__saves()
+        self.__key = self._read_key()
         self.__paused: str | None = None # why speaking is off for a while: the Backup Voice Service speaks meanwhile
         self.__paused_at = 0.0
-        self.__late = 0 # lines in a row the service didn't answer in time
+        self._late = 0 # lines in a row the service didn't answer in time
         self.__told: set[str] = set() # the error sound and the in-game notice, once for cloning and once for speaking
-        self.__genders: dict[str, int | None] = {} # by voice, for the NPCs speaking now: their built-in voice when cloning is refused
-        self.__in_conversation: set[str] = set() # voices NPCs spoke in during this conversation: never deleted to make room
-        self.__conversation_lock = threading.Lock()
-        self.__language = config.language
-        self.__use_key()
+
+    # ---- the key ----
+
+    def _read_key(self) -> str:
+        """The key, as the service reads it"""
+        return read_key_file(self.KEY_FILE)
+
+    def _key_files(self) -> list[str]:
+        """The key files whose saves mean a new key"""
+        return [self.KEY_FILE]
+
+    def _key_changed(self, key: str) -> None:
+        """A new key was read while the service runs. Nothing more for a service that keeps nothing from the old key's account"""
+
+    def __saves(self) -> tuple[int, ...]:
+        return tuple(key_saves(key_file) for key_file in self._key_files())
 
     @property
     def _api_key(self) -> str:
         """The saved key. A key saved with Save key while the service runs is used from the next line on, and by Hear it, without
         waiting for the game to start the voice services again"""
-        if key_saves(self.KEY_FILE) != self.__key_saves:
+        if self.__saves() != self.__key_saves:
             with self.__key_lock:
-                saves = key_saves(self.KEY_FILE)
+                saves = self.__saves()
                 if saves != self.__key_saves:
-                    self.__key = read_key_file(self.KEY_FILE)
+                    self.__key = self._read_key()
                     self.__key_saves = saves
                     log.info(f"{self.NAME}: a new key was saved, so it is used from now on")
-                    # What went wrong was about the old key: cloning and speaking are tried again with the new one
-                    self.__refused = self.__paused = None
-                    self.__late = 0
+                    # What went wrong was about the old key: speaking is tried again with the new one
+                    self.__paused = None
+                    self._late = 0
                     self.__told.clear()
-                    self.forget_prepared_voices() # voice IDs from the old key's account
-                    self.__use_key()
+                    self.forget_prepared_voices() # voices made for the old key's account
+                    self._key_changed(self.__key)
         return self.__key
 
-    def __use_key(self) -> None:
-        """A key read: voices from another key's account are forgotten, and voices left over from trying clips are deleted, once a run"""
-        if not self.__key:
-            return
-        forgotten = self._voices.use_account(key_fingerprint(self.__key))
-        if forgotten:
-            log.info(f"{self.NAME}: a new key, so the {forgotten} voice(s) cloned with the old one are cloned again on this account")
-        if self.NAME not in OnlineCloneService._tidied:
-            OnlineCloneService._tidied.add(self.NAME)
-            self.keeper().remove_old_tries(self._config.save_folder, self.__key)
-
     # ---- what each online service answers ----
-
-    @abstractmethod
-    def clone(self, name: str, clip_paths: list[str], language: str, pick: VoicePick | None = None) -> str:
-        """Uploads the clips, in order, and returns the new voice's ID. Raises CloneRefused (PlanFull), BadKey or another error.
-        *pick*: the voice being cloned, for the settings it is cloned with (clone_settings)"""
-
-    @classmethod
-    @abstractmethod
-    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
-        """Deletes one voice Mantella cloned on the service. False when the service already didn't have it"""
 
     @abstractmethod
     def speak_with(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None = None) -> None:
         """One line in one voice into *out_path*. Raises VoiceGone when the service no longer has the voice.
         *pick*: the voice the line is for, for its style settings (style). None: the page's"""
 
+    @classmethod
+    @abstractmethod
+    def check_key(cls, api_key: str, save_folder: str) -> str:
+        """What the Check my key button says"""
+
     def line_wait(self, text: str) -> float:
         """Seconds to wait for the service's answer to this line (and for its sound file): a longer line takes longer to make"""
         return min(self.SHORT_LINE_WAIT + self.WAIT_PER_CHARACTER * len(text), self.LONGEST_LINE_WAIT)
-
-    def clone_settings(self, pick: VoicePick) -> str:
-        """What else a voice is cloned with besides its clips (HeyGen's Similarity). Changing it clones that voice again"""
-        return ""
 
     def style(self, pick: VoicePick | None, setting: StyleSetting) -> Any:
         """A style setting for a line in this voice, for the picked model: the voice's own from Customization per voice type and per NPC, else the Text-to-Speech page's"""
@@ -348,10 +337,142 @@ class OnlineCloneService(ClipVoiceService):
                  else " Check the model's name on the Text-to-Speech page, or pick another model.")
         return ModelRefused(f"{self.NAME} refused lines on {model.name}: \"{message}\".{check}")
 
+    # ---- what the shared part asks ----
+
+    @property
+    def can_copy_voices(self) -> bool:
+        return bool(self._api_key) and self._pause() is None
+
+    @property
+    def why_not(self) -> str:
+        if not self._api_key:
+            return f"{self.NAME} has no key ({self.KEY_FILE} is missing or empty). Paste one under {self.NAME} on the Text-to-Speech page."
+        return self._pause() or ""
+
+    def is_ready(self) -> bool:
+        """Not while speaking is off: the line goes straight to the Backup Voice Service, without asking the service twice"""
+        return bool(self._api_key) and self._pause() is None
+
+    def start(self) -> None:
+        raise NoRetry(self.why_not)
+
+    def serve_in_game(self) -> None:
+        super().serve_in_game()
+        if not self._api_key:
+            log.warning(self.why_not)
+            add_notice(f"{self.NAME} has no key, so the backup voice service speaks. See Mantella's Text-to-Speech page.")
+
+    def speak_line(self, text: str, voice: Any, out_path: str, pick: VoicePick | None, in_conversation: bool = True) -> None:
+        self.speak(text, voice, out_path, pick)
+
+    def speak(self, text: str, voice: Any, out_path: str, pick: VoicePick | None = None) -> None:
+        try:
+            self.__speak_once_more_if_cut(text, str(voice), out_path, pick)
+            set_problem(self.NAME, None, SPEAKING) # speaking works again
+            self._late = 0
+        except CantSpeak as e:
+            raise NoRetry(self._pause_speaking(str(e))) from e
+        except (requests.ConnectionError, requests.Timeout) as e:
+            raise NoRetry(self._unreachable(e)) from e
+
+    # ---- for the services ----
+
+    def _pause(self) -> str | None:
+        """Why speaking is off, until RETRY_MINUTES after it failed"""
+        if self.__paused is not None and time.time() - self.__paused_at >= RETRY_MINUTES * 60:
+            self.__paused = None
+        return self.__paused
+
+    def _pause_speaking(self, message: str) -> str:
+        """Speaking is off for a while: every line goes to the Backup Voice Service. Returns the message"""
+        message = f"{message} The Backup Voice Service speaks until Mantella tries again in {RETRY_MINUTES} minutes."
+        self.__paused, self.__paused_at = message, time.time()
+        self._late = 0 # counted again from the start once the service is asked again
+        set_problem(self.NAME, message, SPEAKING)
+        self._tell(SPEAKING, message, f"{self.NAME} can't speak right now, so the backup voice service speaks. See Mantella's Text-to-Speech page.")
+        return message
+
+    def __speak_once_more_if_cut(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None) -> None:
+        """A service sometimes cuts one request off midway while the next one works: the line is sent once more before the Backup
+        Voice Service takes over. Not after no answer in time: the NPC would wait that long again"""
+        try:
+            self.speak_with(text, voice_id, out_path, pick)
+        except requests.ConnectionError as e:
+            if isinstance(e, requests.Timeout):
+                raise
+            log.debug(f"{self.NAME} cut the connection, so the line is sent once more: {e}")
+            self.speak_with(text, voice_id, out_path, pick)
+
+    def _unreachable(self, error: Exception) -> str:
+        """No connection, or LATE_LIMIT lines in a row not answered in time: every line goes to the Backup Voice Service for a
+        while, so NPCs don't wait on each line, and a new voice isn't cloned again on each line. One line not answered in time
+        only goes to the Backup Voice Service itself: one slow line can happen. Returns the message"""
+        log.debug(f"{self.NAME}: {error}")
+        if isinstance(error, requests.Timeout):
+            self._late += 1
+            if self._late < self.LATE_LIMIT:
+                return f"{self.NAME} didn't answer in time (it is slow or not answering)." # who speaks instead is added by the caller
+            return self._pause_speaking(f"{self.NAME} didn't answer in time {self.LATE_LIMIT} lines in a row (it is slow or not answering).")
+        return self._pause_speaking(f"Mantella lost the connection to {self.NAME} (is the internet down?).")
+
+    def _tell(self, kind: str, message: str, notice: str) -> None:
+        """The first time: the error sound, the log and a notice in game. After that only the log"""
+        if kind in self.__told:
+            log.warning(message)
+            return
+        self.__told.add(kind)
+        utils.play_error_sound()
+        log.error(message)
+        add_notice(notice)
+
+
+class OnlineCloneService(OnlineService):
+    """An online service that clones each voice once on the player's account and keeps its ID (ElevenLabs, Inworld, HeyGen, ...)"""
+    _tidied: set[str] = set() # services whose voices left over from trying clips were deleted this run
+
+    def __init__(self, config: ConfigLoader, info: VoiceServiceInfo) -> None:
+        self.__hashes: dict[tuple, str] = {}
+        super().__init__(config, info)
+        self._voices = cloned_voices(config.save_folder, self.NAME)
+        self.__refused: str | None = None # why cloning is off for a while
+        self.__refused_at = 0.0
+        self.__genders: dict[str, int | None] = {} # by voice, for the NPCs speaking now: their built-in voice when cloning is refused
+        self.__in_conversation: set[str] = set() # voices NPCs spoke in during this conversation: never deleted to make room
+        self.__conversation_lock = threading.Lock()
+        self.__language = config.language
+        self.__use_key(self._api_key)
+
+    def _key_changed(self, key: str) -> None:
+        """What went wrong was about the old key: cloning is tried again with the new one"""
+        self.__refused = None
+        self.__use_key(key)
+
+    def __use_key(self, key: str) -> None:
+        """A key read: voices from another key's account are forgotten, and voices left over from trying clips are deleted, once a run"""
+        if not key:
+            return
+        forgotten = self._voices.use_account(key_fingerprint(key))
+        if forgotten:
+            log.info(f"{self.NAME}: a new key, so the {forgotten} voice(s) cloned with the old one are cloned again on this account")
+        if self.NAME not in OnlineCloneService._tidied:
+            OnlineCloneService._tidied.add(self.NAME)
+            self.keeper().remove_old_tries(self._config.save_folder, key)
+
+    # ---- what each online service answers ----
+
+    @abstractmethod
+    def clone(self, name: str, clip_paths: list[str], language: str, pick: VoicePick | None = None) -> str:
+        """Uploads the clips, in order, and returns the new voice's ID. Raises CloneRefused (PlanFull), BadKey or another error.
+        *pick*: the voice being cloned, for the settings it is cloned with (clone_settings)"""
+
     @classmethod
     @abstractmethod
-    def check_key(cls, api_key: str, save_folder: str) -> str:
-        """What the Check my key button says"""
+    def delete_voice(cls, api_key: str, voice_id: str) -> bool:
+        """Deletes one voice Mantella cloned on the service. False when the service already didn't have it"""
+
+    def clone_settings(self, pick: VoicePick) -> str:
+        """What else a voice is cloned with besides its clips (HeyGen's Similarity). Changing it clones that voice again"""
+        return ""
 
     @classmethod
     @abstractmethod
@@ -371,13 +492,11 @@ class OnlineCloneService(ClipVoiceService):
 
     @property
     def can_copy_voices(self) -> bool:
-        return bool(self._api_key) and self.__refusal() is None and self.__pause() is None
+        return super().can_copy_voices and self.__refusal() is None
 
     @property
     def why_not(self) -> str:
-        if not self._api_key:
-            return f"{self.NAME} has no key ({self.KEY_FILE} is missing or empty). Paste one under {self.NAME} on the Text-to-Speech page."
-        return self.__pause() or self.__refusal() or ""
+        return super().why_not or self.__refusal() or ""
 
     def pick_voice(self, speaker: VoiceSpeaker | None, named_voice: str | None = None) -> VoicePick:
         pick = super().pick_voice(speaker, named_voice)
@@ -387,19 +506,6 @@ class OnlineCloneService(ClipVoiceService):
             if not self.can_copy_voices and not self.voice_ready(pick) and self._voices.get(pick.key) is None:
                 return VoicePick(BUILT_IN, self.built_in_voice(gender), None)
         return pick
-
-    def is_ready(self) -> bool:
-        """Not while speaking is off: the line goes straight to the Backup Voice Service, without asking the service twice"""
-        return bool(self._api_key) and self.__pause() is None
-
-    def start(self) -> None:
-        raise NoRetry(self.why_not)
-
-    def serve_in_game(self) -> None:
-        super().serve_in_game()
-        if not self._api_key:
-            log.warning(self.why_not)
-            add_notice(f"{self.NAME} has no key, so the backup voice service speaks. See Mantella's Text-to-Speech page.")
 
     def prepare_voice(self, pick: VoicePick) -> Any:
         """A voice is cloned on the service once; other clips chosen mean cloning again, and the old voice is deleted there"""
@@ -452,9 +558,9 @@ class OnlineCloneService(ClipVoiceService):
                 return kept["voice_id"] # the voice made from the clips chosen before
             return self.__built_in_instead(pick, why)
         except (requests.ConnectionError, requests.Timeout) as e:
-            raise NoRetry(self.__unreachable(e)) from e
+            raise NoRetry(self._unreachable(e)) from e
         set_problem(self.NAME, None, CLONING) # cloning works again
-        self.__late = 0
+        self._late = 0
         self._voices.set(pick.key, voice_id, clip)
         if kept is not None and kept.get("voice_id") != voice_id:
             self.keeper().delete_later([kept.get("voice_id", "")], self._api_key) # the voice from the clip that was swapped
@@ -473,7 +579,7 @@ class OnlineCloneService(ClipVoiceService):
     def speak_line(self, text: str, voice: Any, out_path: str, pick: VoicePick | None, in_conversation: bool = True) -> None:
         if in_conversation and pick is not None and pick.clip_path:
             self.__spoke_in(pick.key)
-        self.speak(text, voice, out_path, pick)
+        super().speak_line(text, voice, out_path, pick, in_conversation)
 
     def conversation_ended(self) -> None:
         """Voices NPCs spoke in during the conversation may make room for new ones again"""
@@ -482,17 +588,11 @@ class OnlineCloneService(ClipVoiceService):
 
     def speak(self, text: str, voice: Any, out_path: str, pick: VoicePick | None = None) -> None:
         try:
-            self.__speak_once_more_if_cut(text, str(voice), out_path, pick)
-            set_problem(self.NAME, None, SPEAKING) # speaking works again
-            self.__late = 0
-        except CantSpeak as e:
-            raise NoRetry(self.__pause_speaking(str(e))) from e
-        except (requests.ConnectionError, requests.Timeout) as e:
-            raise NoRetry(self.__unreachable(e)) from e
+            super().speak(text, voice, out_path, pick)
         except VoiceGone as e:
             refused = self._model_refusal(str(e), not_found=True)
             if refused is not None: # "not found" about a model typed in, not the voice: every line would fail the same way
-                raise NoRetry(self.__pause_speaking(str(refused))) from e
+                raise NoRetry(self._pause_speaking(str(refused))) from e
             if self.voice_exists(self._api_key, str(voice)) is not False:
                 # The service says "not found" about something else (or can't tell): cloning again wouldn't help, and would use up a voice
                 raise RuntimeError(f"{self.NAME} could not speak the line: {e}") from e
@@ -566,52 +666,14 @@ class OnlineCloneService(ClipVoiceService):
             self.__refused = None
         return self.__refused
 
-    def __pause(self) -> str | None:
-        """Why speaking is off, until RETRY_MINUTES after it failed"""
-        if self.__paused is not None and time.time() - self.__paused_at >= RETRY_MINUTES * 60:
-            self.__paused = None
-        return self.__paused
-
     def __refuse(self, message: str) -> str:
         """Cloning is off for a while. Returns the message"""
         message = f"{message} Mantella tries again in {RETRY_MINUTES} minutes."
         self.__refused, self.__refused_at = message, time.time()
         set_problem(self.NAME, message, CLONING)
-        self.__tell(CLONING, message, f"{self.NAME} can't clone voices right now, so NPCs without one use its built-in voices. "
-                                      "See Mantella's Text-to-Speech page.")
+        self._tell(CLONING, message, f"{self.NAME} can't clone voices right now, so NPCs without one use its built-in voices. "
+                                     "See Mantella's Text-to-Speech page.")
         return message
-
-    def __pause_speaking(self, message: str) -> str:
-        """Speaking is off for a while: every line goes to the Backup Voice Service. Returns the message"""
-        message = f"{message} The Backup Voice Service speaks until Mantella tries again in {RETRY_MINUTES} minutes."
-        self.__paused, self.__paused_at = message, time.time()
-        self.__late = 0 # counted again from the start once the service is asked again
-        set_problem(self.NAME, message, SPEAKING)
-        self.__tell(SPEAKING, message, f"{self.NAME} can't speak right now, so the backup voice service speaks. See Mantella's Text-to-Speech page.")
-        return message
-
-    def __speak_once_more_if_cut(self, text: str, voice_id: str, out_path: str, pick: VoicePick | None) -> None:
-        """A service sometimes cuts one request off midway while the next one works: the line is sent once more before the Backup
-        Voice Service takes over. Not after no answer in time: the NPC would wait that long again"""
-        try:
-            self.speak_with(text, voice_id, out_path, pick)
-        except requests.ConnectionError as e:
-            if isinstance(e, requests.Timeout):
-                raise
-            log.debug(f"{self.NAME} cut the connection, so the line is sent once more: {e}")
-            self.speak_with(text, voice_id, out_path, pick)
-
-    def __unreachable(self, error: Exception) -> str:
-        """No connection, or LATE_LIMIT lines in a row not answered in time: every line goes to the Backup Voice Service for a
-        while, so NPCs don't wait on each line, and a new voice isn't cloned again on each line. One line not answered in time
-        only goes to the Backup Voice Service itself: one slow line can happen. Returns the message"""
-        log.debug(f"{self.NAME}: {error}")
-        if isinstance(error, requests.Timeout):
-            self.__late += 1
-            if self.__late < self.LATE_LIMIT:
-                return f"{self.NAME} didn't answer in time (it is slow or not answering)." # who speaks instead is added by the caller
-            return self.__pause_speaking(f"{self.NAME} didn't answer in time {self.LATE_LIMIT} lines in a row (it is slow or not answering).")
-        return self.__pause_speaking(f"Mantella lost the connection to {self.NAME} (is the internet down?).")
 
     def __voice_failed(self, pick: VoicePick, clip: str, reason: str) -> str:
         """One voice couldn't be made from its clips: remembered, so these clips aren't sent again this session. Returns the message"""
@@ -620,16 +682,6 @@ class OnlineCloneService(ClipVoiceService):
         with _failed_lock:
             _failed[(self.NAME, pick.key, clip)] = message
         set_problem(self.NAME, message, CLONING)
-        self.__tell(FAILED_VOICE, message, f"{self.NAME} couldn't clone some voices, so those NPCs use its built-in voices. "
-                                           "See Mantella's Text-to-Speech page.")
+        self._tell(FAILED_VOICE, message, f"{self.NAME} couldn't clone some voices, so those NPCs use its built-in voices. "
+                                          "See Mantella's Text-to-Speech page.")
         return message
-
-    def __tell(self, kind: str, message: str, notice: str) -> None:
-        """The first time: the error sound, the log and a notice in game. After that only the log"""
-        if kind in self.__told:
-            log.warning(message)
-            return
-        self.__told.add(kind)
-        utils.play_error_sound()
-        log.error(message)
-        add_notice(notice)

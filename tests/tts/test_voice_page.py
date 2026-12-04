@@ -248,7 +248,7 @@ def test_voice_effects_and_each_services_volume_are_on_the_text_to_speech_page(t
     labels = {c.label: c for c in blocks.blocks.values() if getattr(c, "label", None)}
     assert tab_of(labels["Effect"]) == "Text-to-Speech"
     volumes = [service_of(c) for c in blocks.blocks.values() if isinstance(getattr(c, "value", None), str) and "How loud NPCs speak with" in c.value]
-    assert sorted(volumes) == ["Boson AI", "ElevenLabs", "HeyGen", "Inworld", "Iodine", "Pocket TTS", "Qwen"] # each in its own part, not in a part of its own named the same
+    assert sorted(volumes) == ["Boson AI", "ElevenLabs", "HeyGen", "Inworld", "Iodine", "OpenRouter", "Pocket TTS", "Qwen"] # each in its own part, not in a part of its own named the same
     accordions = [c.label for c in blocks.blocks.values() if isinstance(c, gr.Accordion)]
     assert "Pocket TTS" not in accordions # its part is shown with the Settings for list, not folded
     assert accordions.index("Voice Effects") < accordions.index("Fix Pronunciation") # at the end of the page
@@ -448,7 +448,8 @@ def test_picking_another_model_shows_its_own_settings(tmp_path):
     blocks = StartUI(config).create_main_block()
     ui = model_settings_ui(blocks, "HeyGen")
     assert ui.used_ui.value == "heygen-voice-1-turbo" and ui.used_ui.allow_custom_value # names shown, IDs saved, any ID typed
-    assert ("Turbo Free", "heygen-voice-1-turbo-free") in ui.used_ui.choices and service_of(ui.used_ui) is None # next to TTS Service
+    # Turbo Free ended on Nov 30, 2026: no longer offered, though one still picked keeps its own settings (below)
+    assert ("Turbo", "heygen-voice-1-turbo") in ui.used_ui.choices and service_of(ui.used_ui) is None # next to TTS Service
     assert ui.edit_ui.value == "heygen-voice-1-turbo" and ui.edit_ui.label == "Model" # next to Settings for
     texts = [c.value for c in blocks.blocks.values() if isinstance(c, gr.Markdown)]
     folds = [c for c in blocks.blocks.values() if isinstance(c, gr.Accordion) and service_of(c) == "HeyGen" and c.label == "Settings for Turbo"]
@@ -465,7 +466,8 @@ def test_picking_another_model_shows_its_own_settings(tmp_path):
     assert out[ui.values["heygen_expressiveness"]]["value"] == 0.2 and not out[ui.use_btn]["visible"]
     # HeyGen speaks with Turbo Free: its settings show next to Settings for too, and the voices redraw for it
     used = dict(zip(ui.used_outputs(), ui.on_use("heygen-voice-1-turbo-free")))
-    assert used[ui.edit_ui]["value"] == "heygen-voice-1-turbo-free" and not used[ui.use_btn]["visible"] and not used[ui.note_ui]["visible"]
+    assert used[ui.edit_ui]["value"] == "heygen-voice-1-turbo-free" and not used[ui.use_btn]["visible"]
+    assert used[ui.note_ui]["visible"] and "HeyGen ended Turbo Free" in used[ui.note_ui]["value"] # the note under Model says so
     assert used[ui.shown_model_ui] == "HeyGen:heygen-voice-1-turbo-free"
     config.definitions.get_config_value_definition("heygen_model").value = "heygen-voice-1-turbo-free"
     assert ui.style.page_value(HEYGEN_EXPRESSIVENESS) == 0.9 # Turbo Free's, kept while Turbo showed

@@ -1,4 +1,4 @@
-"""The online services' parts of the Text-to-Speech page (ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine): what it costs, how to turn on
+"""The online services' parts of the Text-to-Speech page (ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine, OpenRouter): what it costs, how to turn on
 voice cloning, and the key"""
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from typing import Any, Callable
 import gradio as gr
 
 from src.config.config_loader import ConfigLoader
-from src.tts import boson, elevenlabs, heygen, inworld, iodine, qwen
-from src.tts.model_catalog import ServiceModel, ServiceModels
+from src.tts import boson, elevenlabs, heygen, inworld, iodine, openrouter, qwen
+from src.tts.model_catalog import OpenRouterModels, ServiceModel, ServiceModels
 from src.tts.online_service import problem, set_problem
 from src.tts.voice_folders import voice_clips_folder
 from src.tts.voice_setups import key_file_places, save_key_file
@@ -26,7 +26,7 @@ STEPS = {
         "3. Paste it below and press **Save key**."),
     heygen.NAME: (
         f"1. Make an account at [HeyGen]({heygen.SIGN_UP_PAGE}). Voice cloning is free while HeyGen calls it a preview.\n"
-        f"2. Make a key on [your API keys page]({heygen.KEYS_PAGE}). Turbo Free speaks for free until Nov 30, 2026; after that, add credit.\n"
+        f"2. Make a key on [your API keys page]({heygen.KEYS_PAGE}), and add credit. Want HeyGen for free? Pick HeyGen Turbo Free under OpenRouter.\n"
         "3. Paste it below and press **Save key**."),
     qwen.NAME: (
         f"1. Make an Alibaba Cloud account and open [Model Studio in the Singapore region]({qwen.WEBSITE}). Voice cloning is free.\n"
@@ -45,9 +45,23 @@ STEPS = {
         "3. Paste it below and press **Save key**.\n\n"
         "Mantella sends each voice's clips together with the words spoken in them, as Iodine recommends: it hears each clip once with "
         "your choice on the **Speech-to-Text** tab. Without them, Iodine hears the clips itself."),
+    openrouter.NAME: (
+        f"1. Make an account at [OpenRouter]({openrouter.SIGN_UP_PAGE}).\n"
+        f"2. Make a key on [your API keys page]({openrouter.KEYS_PAGE}). If you already chat through OpenRouter, there's nothing to "
+        "paste: Mantella uses your chat key.\n"
+        "3. Paste it below and press **Save key**, then pick a model. HeyGen Turbo Free is free, with 50 lines a day, or 1,000 once "
+        f"you've bought $10 of [credit]({openrouter.CREDITS_PAGE}).\n\n"
+        "The key works for speech-to-text through OpenRouter too."),
 }
 SERVICES = {elevenlabs.NAME: (elevenlabs, elevenlabs.ElevenLabs), inworld.NAME: (inworld, inworld.Inworld), heygen.NAME: (heygen, heygen.HeyGen),
-            qwen.NAME: (qwen, qwen.Qwen), boson.NAME: (boson, boson.BosonAI), iodine.NAME: (iodine, iodine.Iodine)}
+            qwen.NAME: (qwen, qwen.Qwen), boson.NAME: (boson, boson.BosonAI), iodine.NAME: (iodine, iodine.Iodine),
+            openrouter.NAME: (openrouter, openrouter.OpenRouter)}
+# What the key panel says about voices on the account: OpenRouter saves none
+VOICES_ON_ACCOUNT = ("**Voices on your account.** Each voice type, and each NPC with a voice of their own, is cloned once on your {name} account "
+                     "when they first speak. Prepare all voices skips online services. Hearing a clip under **Customization per voice type and per NPC** clones it for a moment: "
+                     "Mantella deletes it again unless you clone from it.")
+NO_VOICES_SAVED = ("**No voices saved anywhere.** A model that copies voices gets each voice's clips with every line, so nothing is kept on "
+                   "your account and there are no voice slots to fill.")
 
 
 HOW_MODELS_WORK = ("- **Each model keeps its own settings.** Pick a model next to **Settings for** to change its settings without speaking "
@@ -178,6 +192,97 @@ class ModelSettingsUI:
             self.use_btn.click(lambda value: value, inputs=[self.edit_ui], outputs=[self.used_ui], show_progress="hidden", show_api=False)
 
 
+class SharedSettingsUI:
+    """Under Settings for <model> in OpenRouter's part: for a model whose maker has its own section (openrouter_makers.py), that
+    section's settings for the same model, HeyGen's Similarity and Expressiveness. They are the same values: changing one here
+    changes it there, and the other way round (*section_controls*: the section's own controls, by setting name)"""
+
+    def __init__(self, config: ConfigLoader, model_id: str, section_controls: dict[str, Any]) -> None:
+        from src.tts.openrouter_makers import all_rules
+        self.config = config
+        self.section_controls = section_controls
+        self.settings = list(dict.fromkeys(s for rules in all_rules() for s in rules.shared_settings))
+        self.controls: dict[str, Any] = {}
+        style, takes = self.shared(config, model_id)
+        with gr.Column(visible=bool(takes)) as self.column:
+            self.note_ui = gr.Markdown(self.note(style) if takes else "")
+            with gr.Row():
+                for setting in self.settings:
+                    value = style.page_value(setting) if setting in takes else setting.default
+                    if setting.choices:
+                        control = gr.Dropdown(choices=list(setting.choices), value=value, label=setting.label, interactive=True,
+                                              visible=setting in takes)
+                    else:
+                        control = gr.Slider(setting.low, setting.high, value=value, step=0.01, label=setting.label, interactive=True,
+                                            visible=setting in takes)
+                    self.controls[setting.name] = control
+
+    def note(self, style) -> str:
+        own = "A voice's own value under Customization per voice type and per NPC counts for both."
+        if not style.models.in_list(self.config, style.model.id): # HeyGen Voice 1: the HeyGen section doesn't offer it
+            return (f"Saved with {style.service}'s settings for {style.model.name}. The {style.service} section doesn't list that "
+                    f"model, so change it here. {own}")
+        return f"Shared with {style.model.name} in the {style.service} section: changing one here changes it there too. {own}"
+
+    @staticmethod
+    def shared(config: ConfigLoader, model_id: str | None):
+        """The maker's section's settings for the model (voice_style.ServiceStyle), and which of them it takes. (None, []) without rules.
+        *model_id*: the Model box's value, which is the model's shown name (HeyGen Turbo Free) once the box is clicked and left"""
+        from src.tts.model_catalog import OPENROUTER_MODELS
+        from src.tts.openrouter_makers import rules_for
+        model_id = OPENROUTER_MODELS.resolve(model_id).id if model_id else model_id
+        rules = rules_for(model_id)
+        if rules is None:
+            return None, []
+        style = ServiceStyle(config, rules.shared_service, rules.direct_model(str(model_id)))
+        return style, [s for s in rules.shared_settings if style.model.takes(s.name)]
+
+    def outputs(self) -> list:
+        return [self.column, self.note_ui, *self.controls.values()]
+
+    def drawn(self, model_id: str | None) -> list:
+        style, settings = self.shared(self.config, model_id)
+        if style is None or not settings:
+            return [gr.update(visible=False), gr.update(), *(gr.update() for _ in self.controls)]
+        updates = [gr.update(visible=True), self.note(style)]
+        for setting in self.settings:
+            updates.append(gr.update(visible=True, value=style.page_value(setting)) if setting in settings else gr.update(visible=False))
+        return updates
+
+    def section_shows(self, style) -> bool:
+        """The section's own controls show the same model's values now"""
+        shown = ServiceStyle(self.config, style.service).shown_model()
+        return shown is not None and shown.id == style.model.id
+
+    def on_change(self, setting, model_id: str | None, value: Any) -> Any:
+        """Changed here: saved for the section's model, and its control there follows when it shows that model"""
+        style, settings = self.shared(self.config, model_id)
+        if style is None or setting not in settings or not style.set_page_value(setting, value):
+            return gr.update()
+        return gr.update(value=setting.clean(value)) if self.section_shows(style) else gr.update()
+
+    def on_section_change(self, setting, value: Any, model_id: str | None) -> Any:
+        """Changed in the section: this control follows when it stands for the same model"""
+        style, settings = self.shared(self.config, model_id)
+        if style is None or setting not in settings or not self.section_shows(style) or setting.clean(value) is None:
+            return gr.update()
+        return gr.update(value=setting.clean(value))
+
+    def wire(self, edit_ui: Any) -> None:
+        edit_ui.change(self.drawn, inputs=[edit_ui], outputs=self.outputs(), show_progress="hidden", show_api=False)
+        for setting in self.settings:
+            control = self.controls[setting.name]
+            section = self.section_controls.get(setting.name)
+            control.input(lambda model_id, value, setting=setting: self.on_change(setting, model_id, value), inputs=[edit_ui, control],
+                          outputs=[section] if section is not None else [], show_progress="hidden", show_api=False)
+            if section is not None:
+                section.change(lambda value, model_id, setting=setting: self.on_section_change(setting, value, model_id),
+                               inputs=[section, edit_ui], outputs=[control], show_progress="hidden", show_api=False)
+        page = gr.context.Context.root_block
+        if page is not None:
+            page.load(self.drawn, inputs=[edit_ui], outputs=self.outputs(), show_progress="hidden", show_api=False)
+
+
 class ModelListUI:
     """The Model next to Settings for (*model_ui*, made with render=False), with Add, Remove and Put back Mantella's models small at
     its top right, which change the list both Model lists offer (model_catalog.ServiceModels.add / remove / put_back), and what they
@@ -211,10 +316,27 @@ class ModelListUI:
         value = str(value or "").strip()
         if not value:
             return self.drawn(ui, f"Type the model's name in Model above first, exactly as {self.name} writes it.")
+        if self.models.in_list(self.config, self.models.resolve(value).id):
+            return self.drawn(ui, f"{self.models.resolve(value).name} is already in the list.")
+        if isinstance(self.models, OpenRouterModels) and not self.models.catalog.find(self.name, value):
+            refused = self.__look_up(value)
+            if refused:
+                return self.drawn(ui, refused)
         model = self.models.add(self.config, value)
         if model is None:
             return self.drawn(ui, f"{self.models.resolve(value).name} is already in the list.")
         return self.drawn(ui, f"Added {model.name} to both Model lists.", shown=model.id)
+
+    def __look_up(self, model_id: str) -> str:
+        """OpenRouter: asks it about a model before adding it, and keeps what it says. Why it isn't added, or empty"""
+        try:
+            facts = openrouter.model_facts(model_id)
+        except Exception as e:
+            return f"OpenRouter didn't answer about {model_id} ({e}). Check your internet connection and try again."
+        if facts is None:
+            return f"OpenRouter has no voice model called {model_id}. Copy its name from the model's page on openrouter.ai."
+        self.models.save_facts(self.config, model_id, facts)
+        return ""
 
     def on_remove(self, ui: ModelSettingsUI, value: str | None, used_value: str | None) -> list:
         model = self.models.resolve(value)
@@ -239,9 +361,18 @@ class ModelListUI:
         self.put_back_btn.click(lambda: self.on_put_back(ui), outputs=outputs, show_progress="hidden", show_api=False)
 
 
-def has_key(name: str) -> bool:
-    """An online service's key is saved"""
-    return any(place.is_file() for place in key_file_places(SERVICES[name][0].KEY_FILE))
+def has_key(name: str, config: ConfigLoader | None = None) -> bool:
+    """An online service's key is saved. OpenRouter's may be the chat key"""
+    module = SERVICES[name][0]
+    if module is openrouter:
+        return bool(openrouter.saved_key(config))
+    return any(place.is_file() for place in key_file_places(module.KEY_FILE))
+
+
+def saved_key(name: str, config: ConfigLoader | None = None) -> str:
+    from src.tts.voice_setups import read_key_file
+    module = SERVICES[name][0]
+    return openrouter.saved_key(config) if module is openrouter else read_key_file(module.KEY_FILE)
 
 
 def render_online_service_panel(config: ConfigLoader, name: str, sign_in_settings: Callable[[], Any] = lambda: None,
@@ -249,14 +380,10 @@ def render_online_service_panel(config: ConfigLoader, name: str, sign_in_setting
     """Your key, folded, at the top of Global settings for <service> (*outer_fold*): both open while there is no key, or the service
     can't speak. *sign_in_settings* draws the settings that go with the key (Qwen's Workspace ID) in it"""
     module, service = SERVICES[name]
-    with gr.Accordion("Your key", open=not has_key(name), elem_classes="voice-clips-subsection") as key_fold:
+    with gr.Accordion("Your key", open=not has_key(name, config), elem_classes="voice-clips-subsection") as key_fold:
         gr.Markdown(f"{name} needs a key, once. Without one, the Backup Voice Service speaks instead.")
         with gr.Accordion("How to get a key", open=False, elem_classes="help-fold"):
-            gr.Markdown(
-                STEPS[name] + "\n\n"
-                f"**Voices on your account.** Each voice type, and each NPC with a voice of their own, is cloned once on your {name} account "
-                "when they first speak. Prepare all voices skips online services. Hearing a clip under **Customization per voice type and per NPC** clones it for a moment: "
-                f"Mantella deletes it again unless you clone from it.")
+            gr.Markdown(STEPS[name] + "\n\n" + (NO_VOICES_SAVED if module is openrouter else VOICES_ON_ACCOUNT.format(name=name)))
         with gr.Row():
             key_ui = gr.Textbox(value="", type="password", label=f"{name} key", max_lines=1)
             save_btn = gr.Button("Save key", size="sm")
@@ -269,7 +396,7 @@ def render_online_service_panel(config: ConfigLoader, name: str, sign_in_setting
         found = problem(name)
         if found:
             return f"**Right now:** {found}"
-        if not has_key(name):
+        if not has_key(name, config):
             return "No key saved yet."
         if module is qwen:
             if not qwen.has_workspace():
@@ -300,8 +427,7 @@ def render_online_service_panel(config: ConfigLoader, name: str, sign_in_setting
     use_page_settings() # when Mantella starts, before Qwen has spoken
 
     def on_check():
-        from src.tts.voice_setups import read_key_file
-        key = read_key_file(module.KEY_FILE)
+        key = saved_key(name, config)
         if not key:
             return "No key saved yet. Paste one above and press **Save key**."
         use_page_settings()

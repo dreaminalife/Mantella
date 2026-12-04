@@ -613,6 +613,7 @@ Summary LLM parameter list must follow the Python dictionary format: https://www
             self.boson_audio_tags = self.__definitions.get_bool_value("boson_audio_tags")
             self.iodine_audio_tags = self.__definitions.get_bool_value("iodine_audio_tags")
             self.iodine_directions = self.__definitions.get_bool_value("iodine_directions")
+            self.openrouter_audio_tags = self.__definitions.get_bool_value("openrouter_audio_tags")
             # How cloned voices sound (src/tts/voice_style.py): every NPC's, unless a voice has its own on the Voice Clips page
             self.heygen_similarity = self.__definitions.get_string_value("heygen_similarity")
             self.heygen_expressiveness = self.__definitions.get_float_value("heygen_expressiveness")

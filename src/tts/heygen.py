@@ -4,7 +4,8 @@ Models (Mantella's list, model_catalog.py): HeyGen Voice Turbo, and Turbo Free u
 page we could read (2026-11-18), so no cost is shown for it. Takes sounds such as [laughs] and moods such as [angry] in a line, and sound
 symbols for a cloned voice on a model the list marks for them (Turbo; Turbo Free and HeyGen's own voices refuse them, so those get the
 word's spelling).
-How voices sound (voice_style.py): Similarity when a voice is cloned (changing it clones the voice again), Expressiveness on each line."""
+How voices sound (voice_style.py): Similarity when a voice is cloned (changing it clones the voice again), Expressiveness on each line.
+HeyGen's models through OpenRouter (openrouter.py) use OPENROUTER_RULES: the same tags, and the same Similarity and Expressiveness."""
 from __future__ import annotations
 
 import base64
@@ -17,6 +18,8 @@ from src.tts.model_catalog import HEYGEN_MODELS
 from src.tts.online_service import (BadKey, CantSpeak, CloneFailed, CloneRefused, OnlineCloneService, PlanFull, VoiceGone, clone_in_background,
                                     download, joined_clips, says_plan_full)
 from src.tts.online_voices import key_fingerprint
+from src.tts.openrouter_makers import MakerRules
+from src.tts.registry import HEYGEN_LANGUAGES
 from src.tts.voice_picker import VoicePick
 from src.tts.voice_style import HEYGEN_EXPRESSIVENESS, HEYGEN_SIMILARITY
 from src.tts.voice_tags import VoiceTags, rewrite_tags
@@ -56,6 +59,24 @@ RATE_LIMIT = re.compile(r"\b(daily|today|hourly|(?:per|a|each)\s+(?:day|hour|min
 def voice_tags(config) -> VoiceTags:
     """The sounds and moods HeyGen takes with the current settings. Directions: HeyGen only takes its own list of moods, so none"""
     return VoiceTags(SOUNDS, moods=MOODS) if MODELS.switched_on(config, AUDIO_TAGS_SETTING) else VoiceTags()
+
+
+def _openrouter_options(value_of, model_id: str, language: str) -> dict:
+    """HeyGen's settings for a line through OpenRouter (provider.options.heygen): the HeyGen section's values for the same model, only
+    the ones that model takes (a model not on HeyGen's list takes them all), and the language when HeyGen speaks it"""
+    model = MODELS.resolve(model_id)
+    found: dict[str, Any] = {}
+    if model.takes(HEYGEN_SIMILARITY.name):
+        found["similarity"] = SIMILARITY[value_of(HEYGEN_SIMILARITY)]
+    if model.takes(HEYGEN_EXPRESSIVENESS.name):
+        found["expressiveness_boost"] = float(value_of(HEYGEN_EXPRESSIVENESS))
+    if language in HEYGEN_LANGUAGES:
+        found["language"] = language
+    return found
+
+
+# HeyGen's models through OpenRouter (openrouter.py): the same tags, and Similarity and Expressiveness shared with the HeyGen section
+OPENROUTER_RULES = MakerRules("heygen", TAG_NAMES, SOUNDS, MOODS, NAME, (HEYGEN_SIMILARITY, HEYGEN_EXPRESSIVENESS), _openrouter_options)
 
 
 def _headers(api_key: str) -> dict[str, str]:
@@ -187,14 +208,14 @@ class HeyGen(OnlineCloneService):
         if (model.id == TURBO_FREE and answer.status_code in (400, 404, 410) and param != "voice_id"
                 and (param == "model" or "model" in message.lower())):
             # Checked before a missing voice: HeyGen ends Turbo Free on Nov 30, 2026, and a refused model is not a deleted voice
-            raise CantSpeak(f"HeyGen no longer takes Turbo Free ({message}). Pick Turbo as the Model under HeyGen on the Text-to-Speech page.")
+            raise CantSpeak(f"HeyGen no longer takes Turbo Free ({message}). Pick Turbo as the Model under HeyGen on the Text-to-Speech page, or HeyGen Turbo Free under OpenRouter.")
         if voice_id not in (MALE_VOICE, FEMALE_VOICE) and (answer.status_code == 404 or code == "voice_not_found"
                                                             or (answer.status_code == 400 and param == "voice_id")):
             raise VoiceGone(message)
         if answer.status_code == 401:
             raise CantSpeak(f"HeyGen doesn't accept your key ({message}). Make a new one at {KEYS_PAGE} and press Save key.")
         if answer.status_code == 402:
-            raise CantSpeak(f"HeyGen can't speak: {message}. Add credit at {WEBSITE}, or pick Turbo Free under HeyGen while it lasts.")
+            raise CantSpeak(f"HeyGen can't speak: {message}. Add credit at {WEBSITE}. Want HeyGen for free? Pick HeyGen Turbo Free under OpenRouter.")
         self._check_model_refusal(answer.status_code, message)
         if answer.status_code != 200:
             raise RuntimeError(f"HeyGen answered {answer.status_code}: {message}")

@@ -31,7 +31,7 @@ TURBO_2 = {"id": "heygen-voice-2-turbo", "name": "Turbo 2", "price": 12, "skips"
 
 def test_the_shipped_list_has_every_online_service():
     catalog = ModelCatalog()
-    for name in ("ElevenLabs", "Inworld", "HeyGen", "Qwen", "Boson AI", "Iodine"):
+    for name in ("ElevenLabs", "Inworld", "HeyGen", "Qwen", "Boson AI", "Iodine", "OpenRouter"):
         assert catalog.models(name, date(2026, 11, 19)), name
         assert ServiceModels.of(name).default().known, name
     assert catalog.find("HeyGen", "Turbo").id == "heygen-voice-1-turbo" # older Mantella saved the name

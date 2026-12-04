@@ -52,8 +52,14 @@ def key_for(preset: STTPreset, llm_api: str = "", chat_key_file: str = CHAT_KEY_
     """The key to send to this preset, and the file it came from. Empty for a program that needs none.
     Its own file, then the chat key only when the chat AI uses the same service, so it never goes anywhere else.
     STT_SECRET_KEY.txt is not read: as a backup for every service it would send a Groq key to Deepgram"""
-    files = [preset.key_file]
-    if preset.chat_service and (llm_api or "").strip().lower() == preset.chat_service.lower():
+    return key_for_file(preset.key_file, preset.chat_service, llm_api, chat_key_file)
+
+
+def key_for_file(key_file: str, chat_service: str = "", llm_api: str = "", chat_key_file: str = CHAT_KEY_FILE) -> tuple[str, str]:
+    """A service's key, and the file it came from: its own file, then the chat key only when the chat AI uses the same service
+    (*chat_service*, e.g. OpenRouter), so a chat key never goes anywhere else. Speech-to-text and the OpenRouter voices use it"""
+    files = [key_file]
+    if chat_service and (llm_api or "").strip().lower() == chat_service.lower():
         files.append(chat_key_file)
     for file_name in files:
         key = read_key(file_name)
@@ -78,12 +84,15 @@ def save_key(file_name: str, key: str, chat_key_file: str = CHAT_KEY_FILE) -> Pa
     existing = find_key_file(file_name)
     target = existing if existing is not None else folder / file_name
     key = (key or "").strip()
+    from src.tts.voice_setups import note_key_saved
     try:
         if not key:
             if existing is not None:
                 os.remove(existing)
+                note_key_saved(file_name)
             return None
         target.write_text(key + "\n", encoding="utf-8")
+        note_key_saved(file_name) # a running voice service that reads this file uses the new key (OpenRouter)
         log.info(f"Saved the key in {target.name}")
         return target
     except OSError as e:

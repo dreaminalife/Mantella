@@ -1447,7 +1447,7 @@ Leave a cell empty to use your normal setting for that NPC.
 
 **Large Language Model** tab → **Feature Toggles** → **Allow Per-Character LLM Overrides** (off by default). **Text-to-Speech** tab → **TTS Service** is the voice service everyone else uses.
 
-The columns go in the character CSV, or in a character override file (see [File structure & override system](#file-structure--override-system)). The base `skyrim_characters.csv` already has the first three. `voice_effect` and `custom_voice` work in an override file as they are; in a CSV of your own, add them as columns. Both are used by Pocket TTS, ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine and your voice setups.
+The columns go in the character CSV, or in a character override file (see [File structure & override system](#file-structure--override-system)). The base `skyrim_characters.csv` already has the first three, and empty `voice_effect` and `custom_voice` columns. In a CSV of your own, add `voice_effect` and `custom_voice` as columns; an override file can use them as they are. Both are used by Pocket TTS, ElevenLabs, Inworld, HeyGen, Qwen, Boson AI, Iodine and your voice setups.
 
 ### Quick start
 

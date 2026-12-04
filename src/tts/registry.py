@@ -186,6 +186,16 @@ def _iodine_voice_tags(config):
     return voice_tags(config)
 
 
+def _openrouter(config, game, info):
+    from src.tts.openrouter import OpenRouter
+    return OpenRouter(config, info)
+
+
+def _openrouter_voice_tags(config):
+    from src.tts.openrouter import voice_tags
+    return voice_tags(config)
+
+
 HEYGEN_LANGUAGES = ["ar", "be", "bg", "ca", "cs", "da", "de", "el", "en", "es", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja",
                     "ko", "mk", "ms", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sr", "sv", "ta", "th", "tl", "tr", "uk", "vi", "zh"]
 QWEN_LANGUAGES = ["zh", "en", "ja", "ko", "ru", "fr", "de", "pt", "th", "id", "vi", "es", "it", "ms", "fil", "ar"]
@@ -225,6 +235,10 @@ def _new_services() -> list[VoiceServiceInfo]:
         VoiceServiceInfo("Iodine", _iodine, CLIP, runs_online=True, aliases=["iodine"], languages=IODINE_LANGUAGES,
                          volume_setting="iodine_volume", clip_seconds=29.5, fill_seconds=20.0, voice_tags=_iodine_voice_tags,
                          model=_model_name("Iodine")),
+        # Any voice model OpenRouter has: HeyGen's get a minute of clips with every line, as HeyGen's own section clones from
+        VoiceServiceInfo("OpenRouter", _openrouter, CLIP, runs_online=True, aliases=["openrouter"], accepts_ipa=False,
+                         volume_setting="openrouter_volume", clip_seconds=60.0, fill_seconds=45.0, clip_lines=10,
+                         voice_tags=_openrouter_voice_tags, model=_model_name("OpenRouter")),
     ]
 
 
