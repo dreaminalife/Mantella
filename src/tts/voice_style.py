@@ -11,6 +11,9 @@ Each voice can have its own value too, per model, on the Voice Clips part of the
 its Pitch. Settings follow the voice: NPCs who share a voice type share them, an NPC with a voice of their own has their own. A
 service's built-in voice always uses the page's.
 
+OpenRouter's HeyGen models (Step 15) have no Similarity or Expressiveness of their own: they use the HeyGen section's for the same
+model, and a voice's own values for it (OpenRouterStyle). Changing one in either place changes both.
+
 Pocket TTS and voice setups have no models: Pocket TTS keeps one Talking speed on the page, a voice setup keeps its own in the setup
 ("speed"), and a voice's own value for a setup is kept under the setup's name in place of a model (SetupStyle).
 """
@@ -107,14 +110,17 @@ def owner(pick: VoicePick) -> tuple[str, str]:
 class ServiceStyle:
     """One service's Global settings settings, for the model picked for it"""
 
-    def __init__(self, config: Any, service: str) -> None:
+    def __init__(self, config: Any, service: str, model_id: str | None = None) -> None:
         self.__config = config
         self.service = service
         self.models = ServiceModels.of(service) # None: a service without a Model setting (Pocket TTS, a voice setup)
+        self.__model_id = model_id # a model's settings whichever model the service speaks with: OpenRouter's HeyGen models use HeyGen's
 
     @property
     def model(self) -> ServiceModel | None:
-        return self.models.picked(self.__config) if self.models is not None else None
+        if self.models is None:
+            return None
+        return self.models.resolve(self.__model_id) if self.__model_id else self.models.picked(self.__config)
 
     def all_settings(self) -> list[StyleSetting]:
         """Every one the service has, whichever model is picked"""
@@ -138,6 +144,27 @@ class ServiceStyle:
             if stored.get("current") and stored["current"] != model.id:
                 return self.__kept(stored, setting, model)
         return self.__shown_value(setting, model)
+
+    def set_page_value(self, setting: StyleSetting, value: Any) -> bool:
+        """Changes the setting for the model the service speaks with (or the fixed model), as if changed on its part of the page: the
+        control while the page shows that model, else the value kept for it. False when the value isn't one the setting takes"""
+        cleaned = setting.clean(value)
+        if cleaned is None:
+            return False
+        model = self.model
+        if model is not None and setting.per_model:
+            stored = self.__stored()
+            if stored.get("current") and stored["current"] != model.id:
+                kept = stored["models"].get(model.id)
+                kept = dict(kept) if isinstance(kept, dict) else {}
+                kept[setting.name] = cleaned
+                stored["models"][model.id] = kept
+                self.__store(stored)
+                return True
+        definition = self.__definition(setting.name)
+        if definition is not None:
+            definition.value = cleaned
+        return True
 
     def __shown_value(self, setting: StyleSetting, model: ServiceModel | None) -> Any:
         """The setting's control on the page: it holds the shown model's value"""
@@ -299,9 +326,55 @@ class SetupStyle(ServiceStyle):
         return self.service
 
 
+class OpenRouterStyle(ServiceStyle):
+    """OpenRouter's settings (Talking speed, Fields to send), and for a model whose maker has rules (openrouter_makers.py) the
+    maker's own settings, shared with the maker's section: a HeyGen model through OpenRouter has the HeyGen section's Similarity and
+    Expressiveness for the same model, and a voice's own values for it too. Changing one in either place changes both"""
+
+    def __init__(self, config: Any, service: str = "OpenRouter") -> None:
+        super().__init__(config, service)
+        self.__config = config
+
+    def shared(self) -> tuple[ServiceStyle, list[StyleSetting]]:
+        """The maker's section's settings for the picked model, and which of them it takes. Empty for a maker with no rules"""
+        from src.tts.openrouter_makers import rules_for
+        model = self.model
+        rules = rules_for(model.id if model is not None else None)
+        if rules is None:
+            return self, []
+        style = ServiceStyle(self.__config, rules.shared_service, rules.direct_model(model.id))
+        direct = style.model
+        return style, [s for s in rules.shared_settings if direct is None or direct.takes(s.name)]
+
+    def __owner(self, setting: StyleSetting) -> ServiceStyle | None:
+        style, settings = self.shared()
+        return style if setting in settings else None
+
+    def settings(self, per_voice: bool = False) -> list[StyleSetting]:
+        own = super().settings(per_voice)
+        return [*[s for s in self.shared()[1] if s.per_voice or not per_voice], *own]
+
+    def page_value(self, setting: StyleSetting) -> Any:
+        style = self.__owner(setting)
+        return style.page_value(setting) if style is not None else super().page_value(setting)
+
+    def voice_own(self, clips: ClipStore, kind: str, key: str, setting: StyleSetting) -> Any:
+        style = self.__owner(setting)
+        return style.voice_own(clips, kind, key, setting) if style is not None else super().voice_own(clips, kind, key, setting)
+
+    def set_voice_own(self, clips: ClipStore, kind: str, key: str, setting: StyleSetting, value: Any) -> None:
+        style = self.__owner(setting)
+        if style is not None:
+            style.set_voice_own(clips, kind, key, setting, value)
+        else:
+            super().set_voice_own(clips, kind, key, setting, value)
+
+
 def style_for(config: Any, info: Any) -> ServiceStyle:
-    """A voice service's settings: a voice setup's are kept in the setup"""
-    return SetupStyle(config, info) if getattr(info, "is_setup", False) else ServiceStyle(config, info.name)
+    """A voice service's settings: a voice setup's are kept in the setup, OpenRouter's HeyGen models share HeyGen's"""
+    if getattr(info, "is_setup", False):
+        return SetupStyle(config, info)
+    return OpenRouterStyle(config, info.name) if info.name == "OpenRouter" else ServiceStyle(config, info.name)
 
 
 def shared_values(values: Any) -> dict[str, Any]:

@@ -39,7 +39,7 @@ SAME_AS_PAGE = "" # a style setting's choice that takes the voice's own value aw
 # One Talking speed slider for whichever service is shown: it stands for that service's own speed setting (voice_style.SPEEDS, SETUP_SPEED)
 SPEED_SLOT = StyleSetting("talking_speed", "", SPEED_LABEL, SPEED_DEFAULT, low=SPEED_LOW, high=SPEED_HIGH)
 STYLE_INFO = {
-    HEYGEN_SIMILARITY.name: "How closely the voice copies its clips. Changing it clones the voice again.",
+    HEYGEN_SIMILARITY.name: "How closely the voice copies its clips. With HeyGen's own key, changing it clones the voice again.",
     HEYGEN_EXPRESSIVENESS.name: "How much the voice rises and falls: 0 is the flattest, 1 the liveliest.",
     INWORLD_DELIVERY.name: "Stable is even and much the same every time; Creative has a wider range of feeling.",
     BOSON_EXPRESSIVENESS.name: "How much the voice rises and falls.",
@@ -518,7 +518,7 @@ def render_voice_clips_editor(config: ConfigLoader, chat_manager_getter: Callabl
             return "Pick a voice service that clones voices first."
         own = None if value == SAME_AS_PAGE else setting.clean(value)
         style.set_voice_own(store, kind, key, setting, own)
-        if setting is HEYGEN_SIMILARITY:
+        if setting is HEYGEN_SIMILARITY and style.service == HEYGEN_SIMILARITY.service: # through OpenRouter nothing is cloned ahead
             return (f"{setting.service} clones {whose(kind, key).replace('The ', 'the ', 1)} again before its next line. "
                     "Press **Hear the voice** to hear it.")
         how = f"uses the Text-to-Speech page's {setting.label}" if own is None else f"has {setting.label} {own:g}" if isinstance(own, float) \

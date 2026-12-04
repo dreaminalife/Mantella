@@ -41,6 +41,18 @@
       "models": [
         {"id": "v2", "name": "Iodine v2", "price": 8, "voices": {"male": "zander", "female": "mia"}}
       ]
+    },
+    "OpenRouter": {
+      "default": "heygen/heygen-voice-1-turbo:free",
+      "models": [
+        {"id": "heygen/heygen-voice-1-turbo:free", "name": "HeyGen Turbo Free", "price": 0,
+         "note": "**What it costs:** nothing. Free models speak 50 lines a day, or 1,000 a day once you've bought $10 of OpenRouter credit.",
+         "voices": {"male": "bram", "female": "nadine"}, "clip_seconds": 60, "fill_seconds": 45},
+        {"id": "heygen/heygen-voice-1-turbo", "name": "HeyGen Turbo", "price": 4,
+         "voices": {"male": "bram", "female": "nadine"}, "clip_seconds": 60, "fill_seconds": 45},
+        {"id": "heygen/heygen-voice-1", "name": "HeyGen Voice 1", "price": 15,
+         "voices": {"male": "bram", "female": "nadine"}, "clip_seconds": 60, "fill_seconds": 45}
+      ]
     }
   }
 }

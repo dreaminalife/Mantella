@@ -144,8 +144,13 @@ def save_key_file(key_file: str, key: str) -> Path:
         gpt_key = next((p for p in key_file_places("GPT_SECRET_KEY.txt") if p.is_file()), None)
         target = gpt_key.with_name(key_file) if gpt_key is not None else Path(utils.resolve_path()) / key_file
     target.write_text(key.strip() + "\n", encoding="utf-8")
-    _key_saves[key_file] = key_saves(key_file) + 1
+    note_key_saved(key_file)
     return target
+
+
+def note_key_saved(key_file: str) -> None:
+    """A key was saved in *key_file* (here, or by the chat or speech-to-text key box): a running service that reads it uses the new one"""
+    _key_saves[key_file] = key_saves(key_file) + 1
 
 
 def read_key_file(key_file: str) -> str:

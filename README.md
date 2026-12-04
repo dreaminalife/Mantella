@@ -230,7 +230,7 @@ Pocket TTS needs a free Hugging Face sign-in, done once:
 
 **Skipped the sign-in?** NPCs still talk, but each one gets one of a few built-in voices instead of their own.
 
-Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services. We highly recommend **HeyGen** and **Iodine**: more expressive than Inworld, and significantly cheaper.
+Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services. We highly recommend **HeyGen** and **Iodine**: more expressive than Inworld, and significantly cheaper. For HeyGen's voices for free, pick **HeyGen Turbo Free** under **OpenRouter**: your OpenRouter key works there too.
 
 <details>
 <summary><b>Optional: Piper voices</b></summary>
@@ -364,7 +364,7 @@ Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutc
 
 **To switch:** settings page → **Text-to-Speech** tab → **TTS Service**. You can also tune each voice on its own, such as its pitch, how lively it sounds and how fast it talks, or give ghosts and others a voice effect. Piper and xVASynth from the original Mantella are in [Step 4](#step-4-give-npcs-their-own-voices).
 
-**Laughs, moods and directions:** NPCs can laugh, sigh, sound angry or scared, or say a line "quietly, trying not to laugh". Inworld, HeyGen, Qwen, Boson AI and Iodine can do this. Turn on **Audio tags** or **Directions** in that service's part of the **Text-to-Speech** tab. Both are off at first.
+**Laughs, moods and directions:** NPCs can laugh, sigh, sound angry or scared, or say a line "quietly, trying not to laugh". Inworld, HeyGen, Qwen, Boson AI, Iodine and HeyGen's models on OpenRouter can do this. Turn on **Audio tags** or **Directions** in that service's part of the **Text-to-Speech** tab. Both are off at first.
 
 **Read more:** [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) compares every service, and [Text-to-Speech Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#text-to-speech-services) sets each one up.
 

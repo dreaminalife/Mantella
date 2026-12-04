@@ -356,12 +356,47 @@ class ServiceModels:
         return replace(info, **changes) if changes else info
 
 
+class OpenRouterModels(ServiceModels):
+    """OpenRouter's models: any voice model OpenRouter has, by its ID (heygen/heygen-voice-1-turbo:free). Audio tags only on a model
+    whose maker Mantella knows how to write tags for (openrouter_makers.py). A model the player added has the facts Add looked up
+    (openrouter.model_facts): whether it copies voices from clips, and its own voices"""
+
+    @property
+    def facts_setting(self) -> str:
+        """The hidden setting that keeps the facts of the models the player added, by ID"""
+        return f"{self.key}_model_facts"
+
+    def all_facts(self, config: Any) -> dict[str, Any]:
+        try:
+            found = json.loads(str(live_value(config, self.facts_setting, "") or "")) if config is not None else {}
+        except ValueError:
+            found = {}
+        return found if isinstance(found, dict) else {}
+
+    def facts(self, config: Any, model_id: str) -> dict[str, Any]:
+        found = self.all_facts(config).get(model_id)
+        return found if isinstance(found, dict) else {}
+
+    def save_facts(self, config: Any, model_id: str, facts: dict[str, Any]) -> None:
+        found = self.all_facts(config)
+        found[model_id] = facts
+        config.definitions.get_config_value_definition(self.facts_setting).value = json.dumps(found, separators=(",", ":"))
+
+    def resolve(self, value: Any) -> ServiceModel:
+        model = super().resolve(value)
+        from src.tts.openrouter_makers import rules_for
+        if rules_for(model.id) is None and f"{self.key}_audio_tags" not in model.skips:
+            model = replace(model, skips=(*model.skips, f"{self.key}_audio_tags"))
+        return model
+
+
 ELEVENLABS_MODELS = ServiceModels("ElevenLabs", "elevenlabs", "eleven_v4_turbo")
 INWORLD_MODELS = ServiceModels("Inworld", "inworld", "inworld-tts-2")
 HEYGEN_MODELS = ServiceModels("HeyGen", "heygen", "heygen-voice-1-turbo")
 QWEN_MODELS = ServiceModels("Qwen", "qwen", "qwen-audio-3.1-tts-plus")
 BOSON_MODELS = ServiceModels("Boson AI", "boson", "higgs-tts-3")
 IODINE_MODELS = ServiceModels("Iodine", "iodine", "v2")
+OPENROUTER_MODELS = OpenRouterModels("OpenRouter", "openrouter", "heygen/heygen-voice-1-turbo:free")
 
 
 def with_model_limits(config: Any, info):

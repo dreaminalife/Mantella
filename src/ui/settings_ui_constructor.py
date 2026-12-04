@@ -24,7 +24,7 @@ from src.config.types.config_value_visitor import ConfigValueVisitor
 from src.config.definitions.conversation_definitions import (AT_REPLY_LIMIT, EXTRA_ROUNDS, REPLIES_IN_BETWEEN, SHARED, TALK_KINDS, WHO_MUST_SPEAK,
                                                              greyed_choices, talk_key, who_still_speaks_now)
 from src.config.definitions.action_definitions import ConfigValueActionTicks, ConfigValueAllActionTicks
-from src.config.definitions.tts_definitions import (HEAR_IT_PART, NPC_VOICES_PART, ONLINE_SERVICE_GROUPS, POCKET_TTS_GROUP,
+from src.config.definitions.tts_definitions import (HEAR_IT_PART, NPC_VOICES_PART, ONLINE_SERVICE_GROUPS, OPENROUTER_GROUP, POCKET_TTS_GROUP,
                                                     SERVICE_PARTS, SERVICE_VOLUMES, SPEED_PART, VOICE_EFFECTS_GROUP, VOICE_SETUPS_PART,
                                                     WORD_LISTS_GROUP, TTSDefinitions, every_npc_part, service_part_id, sound_part_id)
 from src.tts.model_catalog import ServiceModel, ServiceModels
@@ -32,7 +32,7 @@ from src.tts.registry import voice_services
 from src.tts.voice_style import EXTRA_REQUEST_LABEL, EXTRA_REQUESTS, ServiceStyle
 from src.ui.voice_ui import QUICKEST_WAY, render_voice_setups_editor, render_voice_test, render_word_lists_editor
 from src.ui.voice_clips_ui import pocket_tts_language_note, pocket_tts_signed_in, render_pocket_tts_panel, render_voice_clips_editor
-from src.ui.online_voices_ui import (HOW_MODELS_WORK, SERVICES as ONLINE_SERVICES, ModelListUI, ModelSettingsUI, has_key,
+from src.ui.online_voices_ui import (HOW_MODELS_WORK, SERVICES as ONLINE_SERVICES, ModelListUI, ModelSettingsUI, SharedSettingsUI, has_key,
                                      render_online_service_panel)
 from src.ui.voice_effects_ui import render_voice_effects_editor
 from src.config.definitions.stt_definitions import (GREYED_UNLESS_ON, SERVICE_DESCRIPTION as STT_SERVICE_DESCRIPTION, SERVICE_PART as STT_SERVICE_PART,
@@ -1485,7 +1485,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
                     key_settings = [cf for cf in settings if cf.identifier == sign_in]
                     key_panel = lambda fold, part=part, key_settings=key_settings: render_online_service_panel(
                         config_loader, part, lambda: self.__render_settings(key_settings), fold)
-                    key_missing = not has_key(part)
+                    key_missing = not has_key(part, config_loader)
                 if part in SERVICE_VOLUMES: # Global settings for <service>, then the Model
                     self.__render_every_npc(config_loader, part, [cf for cf in settings if cf.identifier != sign_in], key_panel, key_missing,
                                             shown_model_ui, model_settings_uis, used_models.get(part), edit_models.get(part))
@@ -1776,6 +1776,11 @@ class SettingsUIConstructor(ConfigValueVisitor):
         with gr.Accordion(ModelSettingsUI.heading(shown), open=False) as heading_ui:
             use_btn = gr.Button(ModelSettingsUI.use_label(part, shown), size="sm", visible=shown.id != used.id)
             in_rows(per_model, shown, columns)
+            shared_ui = None
+            if part == OPENROUTER_GROUP: # HeyGen's models: the HeyGen section's Similarity and Expressiveness, shared with it
+                section = {name: self.__config_value_to_ui_element.get(self.__identifier_to_config_value.get(name))
+                           for name in ("heygen_similarity", "heygen_expressiveness")}
+                shared_ui = SharedSettingsUI(config_loader, shown.id, {n: c for n, c in section.items() if c is not None})
             if extra_cf is not None:
                 with gr.Accordion(EXTRA_REQUEST_LABEL, open=False, elem_classes="voice-clips-subsection"):
                     extra_intro_ui = gr.Markdown(ModelSettingsUI.extra_intro(part, shown))
@@ -1785,6 +1790,8 @@ class SettingsUIConstructor(ConfigValueVisitor):
         ui = ModelSettingsUI(config_loader, part, used_ui, note_ui, every_model_columns, edit_ui, heading_ui, extra_intro_ui, use_btn, columns,
                              {name: component for name, component in values.items() if component is not None}, shown_model_ui)
         ui.wire()
+        if shared_ui is not None and hasattr(edit_ui, "_id"):
+            shared_ui.wire(edit_ui)
         return ui
 
     def __render_folded_part(self, name: str, settings: list[ConfigValue], intro: str | None = None):
