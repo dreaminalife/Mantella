@@ -381,6 +381,58 @@
     margin-top: var(--size-4) !important;
 }
 
+/* Prompt Profiles, Custom conditions: the list, name box and buttons on one row, the buttons as tall as the boxes */
+.prompt-condition-controls {
+    align-items: center !important;
+}
+
+.prompt-condition-controls button {
+    align-self: center !important;
+}
+
+/* Prompt Profiles: the Edit profile list with Save, Rename and Delete in one panel, the buttons beside the list's box and just as tall */
+.prompt-profile-controls {
+    align-items: flex-end !important;
+    background: var(--block-background-fill) !important;
+    border: var(--block-border-width) solid var(--block-border-color) !important;
+    border-radius: var(--block-radius) !important;
+    padding: var(--block-padding) !important;
+    gap: var(--spacing-lg) !important;
+}
+
+/* Gradio puts the list in a .form box of its own inside the row; both lose their padding and frame */
+.prompt-profile-controls > .form,
+.prompt-profile-controls .block:not(button) {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.prompt-profile-controls .wrap:has(> .wrap-inner),
+.prompt-profile-controls button {
+    height: var(--size-10) !important;
+}
+
+.prompt-profile-controls button {
+    align-self: flex-end !important;
+}
+
+/* Prompt preview (Prompts tab and Prompt Profiles editor): the box names (Show as, Model, the text box) as bold white text, not green badges,
+   so they stand out from the grey help lines without pulling the eye from the text. Gradio draws the badges from these theme values */
+.mantella-prompt-preview {
+    --block-title-background-fill: transparent !important;
+    --block-title-border-width: 0px !important;
+    --block-title-padding: 0px !important;
+    --block-title-text-color: var(--body-text-color) !important;
+    --block-title-text-weight: 600 !important;
+}
+
+/* Custom conditions: the message line is empty most of the time; take it out of the layout until it has something to say */
+#prompt-condition-message:has(.md:empty) {
+    display: none !important;
+}
+
 /* Prompts tab: the switch between the prompt profiles and the deprecated layout, in the top right corner */
 .prompts-layout-switch {
     justify-content: flex-end !important;

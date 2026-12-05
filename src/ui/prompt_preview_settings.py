@@ -1,4 +1,4 @@
-"""What the prompt preview shows as "Your current settings" and "Your current model": the situation conditions the settings on the page
+"""What the prompt preview shows as "With your current settings" and the model marked (yours): the situation conditions the settings on the page
 make true right now, and the AI model each prompt goes to. The loaded settings only change with the next request from the game, so this
 reads the page"""
 from abc import ABC, abstractmethod

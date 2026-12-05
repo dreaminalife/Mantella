@@ -90,7 +90,7 @@ def test_a_default_prompt_passes_its_checks_without_the_prompt_profiles():
         assert value.does_value_cause_error(value.default_value).is_success, prompt_type
 
 
-# "Your current settings" in the preview: the thought line as the AI gets it in that prompt, whatever the settings make true elsewhere
+# "With your current settings" in the preview: the thought line as the AI gets it in that prompt, whatever the settings make true elsewhere
 INCLUDES_PLAYER = "(including {player_name})"
 
 

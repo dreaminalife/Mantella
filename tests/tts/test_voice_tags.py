@@ -132,7 +132,7 @@ def default_prompt(prompt_type: str) -> str:
 
 
 def test_the_reply_example_only_shows_tags_the_voices_take():
-    """Every speaking prompt shows one example reply ({reply_format}) while the voices take tags or Turn Thoughts is on, and none otherwise"""
+    """Every speaking prompt shows one example reply ({reply_format}), even when the voices take no tags and Turn Thoughts is off"""
     from src.config.definitions.prompt_definitions import PromptDefinitions
     import re
     for prompt_type in SPEAKING_PROMPTS:
@@ -144,7 +144,7 @@ def test_the_reply_example_only_shows_tags_the_voices_take():
                 return None
             assert len(lines) == 1, (prompt_type, conditions)
             return set(re.findall(r"\[([^\]]+)\]", lines[0]))
-        assert example(set()) is None, prompt_type
+        assert example(set()) == set(), prompt_type
         assert example({"turn_thoughts"}) == set(), prompt_type
         assert example({"audio_tags", "turn_thoughts"}) == {"sigh"}, prompt_type
         assert example({"audio_tags"}) == {"sigh"}, prompt_type

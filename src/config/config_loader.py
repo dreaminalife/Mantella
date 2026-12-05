@@ -59,6 +59,7 @@ class ConfigLoader:
         self.__file_name = os.path.join(mygame_folder_path, file_name)
         self.__game_override = game_override
         self.__prompt_profile_manager = PromptProfileManager(prompt_profiles_path)
+        PromptDefinitions.use_custom_conditions(self.__prompt_profile_manager) # Before config.ini is read: its prompts may use them
         path_to_actions = os.path.join(utils.resolve_path(),"data","actions")
         self.__actions = [a for a in ConfigLoader.load_actions_from_json(path_to_actions) if a.identifier not in NOT_OFFERED]
         voice_setups_for(mygame_folder_path) # the player's voice setups go in the TTS Service list

@@ -1,5 +1,5 @@
 """The prompt previews (Prompts tab, Prompt Profiles editor) are filled in again each time one is opened, and only then: settings on other
-pages change what "Your current settings" and "Your current model" show. Gradio 4.28's Accordion has no event for being opened, so the page
+pages change what "With your current settings" and the model marked (yours) show. Gradio 4.28's Accordion has no event for being opened, so the page
 clicks a hidden button inside the preview when its header opens it"""
 
 PREVIEW_CLASS = "mantella-prompt-preview" # on the preview's Accordion
