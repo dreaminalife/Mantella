@@ -125,7 +125,8 @@ class StartUI(routeable):
             f"- **[Fine-tuning guide]({HANDBOOK_URL}#part-2-fine-tune-your-experience):** pick the microphone service, the voices and the AI models that suit you, "
             "and get to know the kinds of conversation, tags, the lorebook and what NPCs can do.\n"
             f"- **[A closer look]({HANDBOOK_URL}#part-3-how-mantella-works):** what happens behind the scenes when you talk to someone.\n"
-            f"- **[Feature guide]({FEATURE_GUIDE_URL}):** every feature, why it's there and how to make the most of it."
+            f"- **[Feature guide]({FEATURE_GUIDE_URL}):** every feature, why it's there and how to make the most of it.\n\n"
+            "**Stuck, or don't feel like reading?** Paste these links into an AI chat, such as ChatGPT or Claude, and ask it whatever's on your mind."
         )
 
     def __generate_live_conversation_page(self):
