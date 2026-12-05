@@ -100,9 +100,7 @@ Mantella needs these mods to work. Install each one with your mod manager, excep
 Mantella Remake comes in two downloads, and you need both. Install them as two separate mods. They share no files, so their order doesn't matter.
 
 1. **The mod:** on Mantella Remake's Nexus page, open **Files** and press **Mod Manager Download** on **Mantella Remake**.
-2. **The program:** open the [newest release on GitHub](https://github.com/dreaminalife/Mantella/releases/latest). Under **Assets**, download **Mantella Remake - Program.zip**, then install it from the file:
-   - **MO2:** press the **Install a new mod from an archive** button (top left, above the mod list) and pick the zip.
-   - **Vortex:** drag the zip onto the **Mods** page.
+2. **The program:** open the [newest release on GitHub](https://github.com/dreaminalife/Mantella/releases/latest). Under **Assets**, download **Mantella Remake - Program.zip**, then install it as a mod.
 3. Turn both mods on: tick their boxes in MO2, or press **Enable** in Vortex.
 4. In MO2's right-hand **Plugins** list, make sure `Mantella.esp` is ticked.
 
