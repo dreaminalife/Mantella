@@ -5,13 +5,28 @@ import src.utils as utils
 import pandas as pd
 import sys
 from src.config.config_loader import ConfigLoader
-from src.config.definitions.game_definitions import GAME_TAB_SETTINGS
+from src.config.definitions.game_definitions import GAME_TAB_SETTINGS, started_inside_game_folder
 from src.logs.console_window import WINDOWS_TERMINAL_TIP, is_classic_console
 from src.logs.log_setup import ILogSetup, MantellaLogSetup
 from src.logs.log_topic import LogTopic
 from src.logs.topic_logger import get_topic_logger
 
 log = get_topic_logger(LogTopic.STARTUP)
+
+WRONG_START_MESSAGE = """Mantella was started the wrong way, so it stops here.
+Started like this, it can't find the game's folders: NPCs would stay silent while their subtitles race by.
+
+Close this window, then start Skyrim through SKSE. Mantella starts by itself with the game.
+Game already running? In the game, go to Esc > System > Mod Configuration > Mantella > Advanced > Restart Mantella.exe."""
+
+
+def wrong_start_message(is_exe: bool, arguments: list[str], exe_folder: str) -> str | None:
+    """Mantella.exe started some other way than by the game (e.g. double-clicked in Mod Organizer 2's own mod folder) would read the game's
+    folders from the Game tab, which can name the wrong mod's folder: the NPCs' lines go where the game doesn't look. It stops with
+    WRONG_START_MESSAGE instead. Run from the source code (not the exe), the Game tab is used as before"""
+    if not is_exe or "--integrated" in arguments or started_inside_game_folder(exe_folder):
+        return None
+    return WRONG_START_MESSAGE
 
 
 def settings_problem_message(config: ConfigLoader) -> str:

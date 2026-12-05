@@ -4,7 +4,9 @@ from src.http.routes.routeable import routeable
 from src.http.routes.mantella_route import mantella_route
 from src.http.routes.config_route import config_route
 from src.http.routes.voice_files_route import voice_files_route
-from src.setup import MantellaSetup
+import sys
+import src.utils as utils
+from src.setup import MantellaSetup, wrong_start_message
 from src.logs.log_topic import LogTopic
 from src.logs.topic_logger import get_topic_logger
 from src.ui.start_ui import StartUI
@@ -13,6 +15,12 @@ from src.ui.ui_files_folder import use_own_ui_files_folder
 MANTELLA_VERSION = '1.0'
 
 def main():
+    wrong_start = wrong_start_message(getattr(sys, 'frozen', False), sys.argv, utils.resolve_path())
+    if wrong_start:
+        utils.play_error_sound()
+        print(wrong_start)
+        input("\nPress Enter to close this window.")
+        return
     try:
         config, language_info = MantellaSetup().initialise(
             config_file='config.ini',

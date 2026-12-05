@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.config.definitions.game_definitions import started_inside_game_folder
-from src.setup import settings_problem_message
+from src.setup import WRONG_START_MESSAGE, settings_problem_message, wrong_start_message
 
 
 def make_folders(root, *parts, esp: bool = True) -> str:
@@ -53,3 +53,23 @@ def test_problem_message_names_the_setting(identifier, says_game_tab):
     name = "Skyrim VR: Path to Mantella Spell Mod" if says_game_tab else "xVASynth Folder"
     assert f"- {name}: There's no Sound\\Voice\\Mantella.esp in C:\\Mods\n    More help: here" in message
     assert ("Game tab: http://localhost:4999/ui" in message) == says_game_tab
+
+
+def test_exe_started_by_the_game_runs(tmp_path):
+    assert wrong_start_message(True, ["Mantella.exe", "--integrated"], str(tmp_path)) is None
+
+
+def test_exe_inside_a_game_folder_runs(tmp_path):
+    # e.g. started from Mod Organizer 2, which shows it inside the game's Data folder
+    assert wrong_start_message(True, ["Mantella.exe"], make_folders(str(tmp_path), "Skyrim Special Edition", "Data")) is None
+
+
+def test_exe_double_clicked_in_a_mod_folder_stops(tmp_path):
+    # the player's report: started from Mod Organizer 2's own mod folder, it wrote NPCs' lines into the original Mantella's folder
+    message = wrong_start_message(True, ["Mantella.exe"], make_folders(str(tmp_path), "mods", "Mantella Remake - Program"))
+    assert message == WRONG_START_MESSAGE
+    assert "Restart Mantella.exe" in message
+
+
+def test_source_code_runs_anywhere(tmp_path):
+    assert wrong_start_message(False, ["main.py"], str(tmp_path)) is None

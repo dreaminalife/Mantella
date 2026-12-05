@@ -846,7 +846,17 @@ Check that the mod and `Mantella.esp` are both ticked in your mod manager, and t
 <details>
 <summary><b>The black window doesn't open, or closes right away</b></summary>
 
-Check that **Mantella Remake - Program** is installed and turned on: it holds `Mantella.exe` (see [Step 2](#step-2-install-mantella)). Allow `Mantella.exe` in your antivirus and firewall. Don't start it with a shortcut in MO2 or Vortex: it starts by itself with the game. To start it again, see [Restarting Mantella](#restarting-mantella).
+Check that **Mantella Remake - Program** is installed and turned on: it holds `Mantella.exe` (see [Step 2](#step-2-install-mantella)). Allow `Mantella.exe` in your antivirus and firewall. Don't start it with a shortcut in MO2 or Vortex: it starts by itself with the game. To start it again, see [The correct way of starting Mantella exe file](#the-correct-way-of-starting-mantella-exe-file).
+
+</details>
+
+<details>
+<summary><b>How do I start Mantella.exe?</b></summary>
+
+- **Let the game start it.** Launch Skyrim through SKSE and Mantella.exe starts by itself. You never need to start it yourself.
+- **To restart it:** in the game, go to Esc → **System** → **Mod Configuration** → **Mantella** → **Advanced** → **Restart Mantella.exe**.
+
+**Don't double-click Mantella.exe.** Started that way, NPCs can stay silent while their subtitles race by, their mouths don't move, and Mantella can't see files that other mods add for it. If you already did, pick **Restart Mantella.exe** in the game to swap it for the right one.
 
 </details>
 
@@ -995,6 +1005,13 @@ In `Documents\My Games\Mantella\data\Skyrim`. Memories are in the `conversations
 <summary><b>Answers show in the black window, but NPCs are silent</b></summary>
 
 Make a new save and load it. Still silent? Check the **Text-to-Speech** tab for a message under Pocket TTS.
+
+</details>
+
+<details>
+<summary><b>Subtitles race by and NPCs are silent</b></summary>
+
+You started the exe the wrong way. In the game, go to Esc → **System** → **Mod Configuration** → **Mantella** → **Advanced** → **Restart Mantella.exe**. See **How do I start Mantella.exe?** under [Installing and starting](#installing-and-starting).
 
 </details>
 
