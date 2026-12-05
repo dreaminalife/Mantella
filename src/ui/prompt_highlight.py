@@ -8,8 +8,9 @@ the plain text box is left as it was.
 
 The colours use only colour and backgrounds, never bold or other widths, so the copy lines up with the typed text.
 Each box knows its prompt type (prompt_box_classes), so a condition that prompt doesn't know is underlined, and so is any tag
-in a prompt that takes no blocks. Model conditions ({if model has claude}) work in every other prompt. A shared section can go
-into any prompt, so its box knows every condition"""
+in a prompt that takes no blocks. Model conditions ({if model has claude}) and the player's custom conditions work in every other
+prompt. A shared section can go into any prompt, so its box knows every condition. The custom conditions are read from their tick boxes
+on the page (CUSTOM_CONDITIONS_BOX_ID), so one just added is known at once"""
 import json
 
 from src.config.definitions.prompt_definitions import PromptDefinitions
@@ -20,6 +21,8 @@ PROMPT_HIGHLIGHT_CLASS = "prompt-highlight"
 # Then the box's prompt type: ph-type-<prompt type>, or this for a shared section's text
 _TYPE_PREFIX = "ph-type-"
 _SECTION_TYPE = "section"
+# The element id of the custom conditions' tick boxes, below the shared sections
+CUSTOM_CONDITIONS_BOX_ID = "mantella-custom-conditions"
 
 
 def prompt_box_classes(prompt_type: str | None) -> list[str]:
@@ -52,14 +55,22 @@ _JS = r"""
   const VARIABLES = new Set(DATA.variables);
   const TYPE_PREFIX = "__MANTELLA_PROMPT_HIGHLIGHT_TYPE_PREFIX__";
   const SECTION_TYPE = "__MANTELLA_PROMPT_HIGHLIGHT_SECTION_TYPE__";
+  const CUSTOM_BOX_ID = "__MANTELLA_PROMPT_HIGHLIGHT_CUSTOM_BOX_ID__";
 
-  // The situation conditions a prompt type knows: its own for a merged prompt, none for any other prompt, all of them for a shared section.
-  // Model conditions work in every prompt but those in NO_BLOCK_TYPES
-  function conditionsFor(promptType) {
-    if (promptType === undefined || promptType === null || promptType === SECTION_TYPE) {
-      return ALL_CONDITIONS;
+  // The player's custom conditions: the names of the tick boxes on the page. None where there is no page (a test)
+  function customConditions() {
+    if (typeof document === "undefined") {
+      return [];
     }
-    return new Set(DATA.prompt_conditions[promptType] || []);
+    const boxes = document.querySelectorAll("#" + CUSTOM_BOX_ID + " input[type=checkbox]");
+    return Array.prototype.map.call(boxes, function (box) { return (box.name || "").toLowerCase(); }).filter(Boolean);
+  }
+
+  // The situation conditions a prompt type knows: its own for a merged prompt, none for any other prompt, all of them for a shared section,
+  // and the custom conditions in each. Model conditions work in every prompt but those in NO_BLOCK_TYPES
+  function conditionsFor(promptType, custom) {
+    const own = (promptType === undefined || promptType === null || promptType === SECTION_TYPE) ? DATA.conditions : (DATA.prompt_conditions[promptType] || []);
+    return new Set(own.concat(custom || []));
   }
   // The same tags as TAG_RE and _NEAR_MISS_RE in src/prompt_conditions.py
   const TAG_RE = /^\{[ \t]*(?:(if|else[ \t]+if)[ \t]+([^{}]*?)|(else)|(end[ \t]+if))[ \t]*\}$/;
@@ -118,8 +129,9 @@ _JS = r"""
 
   // The tags, variables and sections of the text, in order. Each tag has its block ('group') and whether it is a mistake.
   // promptType: which prompt the text is, for the conditions it may use (see conditionsFor)
-  function analyze(text, promptType) {
-    const conditions = conditionsFor(promptType);
+  // custom: the custom conditions' names (customConditions)
+  function analyze(text, promptType, custom) {
+    const conditions = conditionsFor(promptType, custom);
     const tagsAllowed = !NO_BLOCK_TYPES.has(promptType); // A prompt that never goes to an AI model takes no tag at all
     const tokens = [];
     BRACES_RE.lastIndex = 0;
@@ -227,8 +239,8 @@ _JS = r"""
 
   // The coloured copy: one line per line of the text, with the nesting depth of the blocks it is in.
   // caret: where the cursor is, to light up the block of the tag it is on (null for none). promptType: as for analyze
-  function render(text, caret, promptType) {
-    const tokens = analyze(text, promptType);
+  function render(text, caret, promptType, custom) {
+    const tokens = analyze(text, promptType, custom);
     let matchGroup = null;
     if (caret !== null && caret !== undefined) {
       for (const token of tokens) {
@@ -316,7 +328,7 @@ _JS = r"""
     textarea.__mantellaHighlight = state;
     try {
       // Drawn once before the box's own text is hidden: if this fails, the box is left exactly as it was
-      content.innerHTML = api.render(textarea.value, null, promptTypeOf(textarea));
+      content.innerHTML = api.render(textarea.value, null, promptTypeOf(textarea), customConditions());
     } catch (error) {
       fail(state, error);
       return;
@@ -397,10 +409,11 @@ _JS = r"""
       const editing = document.activeElement === textarea && textarea.selectionStart === textarea.selectionEnd;
       const caret = editing ? textarea.selectionStart : null;
       const promptType = promptTypeOf(textarea);
-      const key = promptType + "\u0000" + caret + "\u0000" + textarea.value;
+      const custom = customConditions();
+      const key = promptType + "\u0000" + custom.join(",") + "\u0000" + caret + "\u0000" + textarea.value;
       if (key !== state.key) {
         state.key = key;
-        state.content.innerHTML = api.render(textarea.value, caret, promptType);
+        state.content.innerHTML = api.render(textarea.value, caret, promptType, custom);
       }
       layout(state);
       scroll(state);
@@ -438,4 +451,5 @@ _JS = r"""
 PROMPT_HIGHLIGHT_JS = (_JS.replace("__MANTELLA_PROMPT_HIGHLIGHT_DATA__", json.dumps(highlight_data()))
                        .replace("__MANTELLA_PROMPT_HIGHLIGHT_CLASS__", PROMPT_HIGHLIGHT_CLASS)
                        .replace("__MANTELLA_PROMPT_HIGHLIGHT_TYPE_PREFIX__", _TYPE_PREFIX)
-                       .replace("__MANTELLA_PROMPT_HIGHLIGHT_SECTION_TYPE__", _SECTION_TYPE))
+                       .replace("__MANTELLA_PROMPT_HIGHLIGHT_SECTION_TYPE__", _SECTION_TYPE)
+                       .replace("__MANTELLA_PROMPT_HIGHLIGHT_CUSTOM_BOX_ID__", CUSTOM_CONDITIONS_BOX_ID))

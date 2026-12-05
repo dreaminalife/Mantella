@@ -166,7 +166,7 @@ def test_your_current_model_is_the_model_each_prompt_goes_to_with_the_settings_o
     assert refresh("Skyrim Prompt", text, PromptProfileManager.CURRENT_SETTINGS_LABEL, PREVIEW_CURRENT_MODEL) == "Gemini"
     _accordion, _situations, models = _handler(demo, "on_preview_type_change")("Skyrim Prompt")
     choices = models["choices"]
-    assert choices[0] == ("Your current model: google/gemini-2.5-pro", PREVIEW_CURRENT_MODEL)
+    assert choices[0] == ("google/gemini-2.5-pro (yours)", PREVIEW_CURRENT_MODEL)
 
 
 def test_every_prompt_sent_to_an_ai_model_knows_which_model_it_goes_to():
@@ -191,7 +191,7 @@ def test_a_preview_is_filled_in_again_only_when_it_is_opened(tmp_path):
 
 
 def test_opening_a_preview_shows_the_settings_changed_since(tmp_path):
-    from src.ui.settings_ui_constructor import PREVIEW_CURRENT_MODEL
+    from src.ui.settings_ui_constructor import PREVIEW_CURRENT_MODEL, PREVIEW_NOT_SENT
     config = ConfigLoader(str(tmp_path), game_override=GameEnum.SKYRIM, prompt_profiles_path=str(tmp_path / "prompt_profiles.json"))
     setting = config.definitions.get_config_value_definition
     setting("model").value = "anthropic/claude-sonnet-4.5"
@@ -201,10 +201,12 @@ def test_opening_a_preview_shows_the_settings_changed_since(tmp_path):
     text = "{if model is google/gemini-2.5-pro}\nGemini\n{else}\nOther\n{end if}"
     setting("model").value = "google/gemini-2.5-pro"
     models, preview = on_open("Skyrim Prompt", text, PromptProfileManager.CURRENT_SETTINGS_LABEL, PREVIEW_CURRENT_MODEL)
-    assert models["choices"][0] == ("Your current model: google/gemini-2.5-pro", PREVIEW_CURRENT_MODEL)
+    assert models["choices"][0] == ("google/gemini-2.5-pro (yours)", PREVIEW_CURRENT_MODEL)
     assert preview == "Gemini"
     # Gradio's Model box takes the shown text as its value once it loses the focus: it still means the current model, also after a change
-    assert on_open("Skyrim Prompt", text, PromptProfileManager.CURRENT_SETTINGS_LABEL, "Your current model: anthropic/claude-sonnet-4.5")[1] == "Gemini"
+    assert on_open("Skyrim Prompt", text, PromptProfileManager.CURRENT_SETTINGS_LABEL, "anthropic/claude-sonnet-4.5 (yours)")[1] == "Gemini"
+    # and the None line, for a prompt the settings don't send, means the same as the model marked (yours)
+    assert on_open("Vision Prompt", text, "", PREVIEW_NOT_SENT)[1] == on_open("Vision Prompt", text, "", PREVIEW_CURRENT_MODEL)[1]
 
 
 def test_preview_expands_shared_sections_in_the_profile_editor(tmp_path):
@@ -259,6 +261,7 @@ def test_shared_sections_are_their_own_box_with_a_folded_note(tmp_path):
     with gr.Blocks() as demo:
         SettingsUIConstructor(config).render_prompt_profile_editor(ConfigValueGroup("prompt_profiles", "Prompt Profiles", "", []))
     box = next(b for b in demo.blocks.values() if "prompt-editor-subsection" in (getattr(b, "elem_classes", None) or []))
+    assert isinstance(box, gr.Accordion) and box.label == "Shared sections" and box.open is False # Folded until the player opens it
     inside = [b for b in demo.blocks.values() if b is not box and _is_inside(b, box)]
     note = next(b for b in inside if isinstance(b, gr.Accordion) and b.label == "How shared sections work")
     assert note.open is False
@@ -280,3 +283,31 @@ def _is_inside(block, container) -> bool:
             return True
         parent = getattr(parent, "parent", None)
     return False
+
+
+def test_custom_conditions_sit_below_the_shared_sections_and_their_ticks_reach_the_prompts(tmp_path):
+    from src.config.definitions.prompt_definitions import PromptDefinitions
+    from src.ui.prompt_highlight import CUSTOM_CONDITIONS_BOX_ID
+    config = ConfigLoader(str(tmp_path), game_override=GameEnum.SKYRIM, prompt_profiles_path=str(tmp_path / "prompt_profiles.json"))
+    with gr.Blocks() as demo:
+        SettingsUIConstructor(config).render_prompt_profile_editor(ConfigValueGroup("prompt_profiles", "Prompt Profiles", "", []))
+    boxes = [b for b in demo.blocks.values() if "prompt-editor-subsection" in (getattr(b, "elem_classes", None) or [])]
+    sections, conditions = boxes
+    assert sections._id < conditions._id
+    assert isinstance(conditions, gr.Accordion) and conditions.label == "Custom conditions" and conditions.open is False
+    inside = [b for b in demo.blocks.values() if _is_inside(b, conditions)]
+    assert next(b for b in inside if isinstance(b, gr.Accordion)).open is False
+    ticks = next(b for b in inside if isinstance(b, gr.CheckboxGroup))
+    assert ticks.elem_id == CUSTOM_CONDITIONS_BOX_ID # The colouring reads the names from it
+
+    text = "A\n{if narration}\nB\n{end if}"
+    _status, ticks_update, edit, name, error = _handler(demo, "on_condition_add")("narration", "Memory Prompt", text)
+    assert ticks_update["choices"] == ["narration"] and ticks_update["value"] == [] and edit["value"] == "narration"
+    assert name == "" # Emptied, ready for the next one
+    assert error["visible"] is False # The prompt that uses it is fine now
+    _handler(demo, "on_conditions_ticked")(["narration"])
+    assert PromptDefinitions.apply_prompt_conditions("memory_prompt", text, set()) == "A\nB"
+    _status, ticks_update, edit, name, error = _handler(demo, "on_condition_delete")("narration", "Memory Prompt", text)
+    assert ticks_update["choices"] == [] and edit["value"] is None
+    assert error["visible"] is True
+    assert not [b for b in inside if isinstance(b, gr.Button) and b.value == "Rename"] # Rename would only keep the tick: gone

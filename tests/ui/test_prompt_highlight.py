@@ -21,7 +21,7 @@ from src.ui.settings_ui_constructor import SettingsUIConstructor
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
 
-# Reads the calls from stdin, answers with the results. Each call: [function, text, caret, prompt type]
+# Reads the calls from stdin, answers with the results. Each call: [function, text, caret, prompt type, custom conditions]
 RUNNER = """
 global.window = {};
 %s
@@ -29,7 +29,7 @@ const api = window.__mantellaPromptHighlight;
 let input = "";
 process.stdin.on("data", chunk => input += chunk);
 process.stdin.on("end", () => {
-  const results = JSON.parse(input).map(([name, text, caret, type]) => name === "render" ? api.render(text, caret, type) : api.analyze(text, type));
+  const results = JSON.parse(input).map(([name, text, caret, type, custom]) => name === "render" ? api.render(text, caret, type, custom) : api.analyze(text, type, custom));
   process.stdout.write(JSON.stringify(results));
 });
 """
@@ -209,3 +209,14 @@ def test_a_model_condition_is_coloured_and_its_name_kept_as_typed():
     assert '<span class="ph-condition">google/gemini-3.1-flash-lite</span>' in html
     assert '<span class="ph-operator">has</span>' in html
     assert "ph-error" not in html and "ph-unknown" not in html
+
+
+@needs_node
+def test_custom_conditions_on_the_page_are_known_in_every_prompt_and_section():
+    """The page lists them in their tick boxes: one just added stops being underlined at once"""
+    text = "{if narration and not shout}\nN\n{end if}"
+    for prompt_type, written in (("skyrim_game_master_prompt", text), (None, text), ("inner_monologue_prompt", "{if not narration}\nN\n{end if}")):
+        html = run(("render", written, None, prompt_type, ["narration"]))[0]
+        assert "ph-error" not in html and "ph-unknown" not in html, prompt_type
+    assert "ph-unknown" in run(("render", text, None, "skyrim_game_master_prompt", []))[0] # Deleted, or never made
+    assert "ph-error" in run(("render", text, None, "stt_names_prompt", ["narration"]))[0] # Speech-to-Text Names takes no blocks

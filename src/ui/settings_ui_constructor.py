@@ -6,7 +6,7 @@ from typing import Any, Callable, TypeVar, NamedTuple, Dict, TypedDict, Optional
 from src.llm.client_base import ClientBase
 from src.model_profile_manager import ModelProfileManager
 from src.prompt_profile_manager import PromptProfileManager
-from src.ui.prompt_highlight import prompt_box_classes
+from src.ui.prompt_highlight import CUSTOM_CONDITIONS_BOX_ID, prompt_box_classes
 from src.ui.prompt_preview_js import PREVIEW_CLASS, PREVIEW_OPENED_CLASS
 from src.ui.prompt_preview_settings import IPageSettings, PageSettings
 from src.config.config_loader import ConfigLoader
@@ -99,14 +99,29 @@ STRETCHABLE_LISTS = {"heard_lines_menu_only", "heard_lines_ignored_npcs", "heard
 STRETCHABLE_LIST_LINES = 4
 
 # The preview under a prompt (Prompts tab and Prompt Profiles editor): the text sent in a situation, to a model
-PREVIEW_TITLE = "Preview: the text that is sent"
-PREVIEW_TEXT_LABEL = "Text that is sent (variables are filled in when it is sent)"
+PREVIEW_TITLE = "See what the AI gets"
+PREVIEW_SITUATION_LABEL = "Situation"
+PREVIEW_TEXT_LABEL = "What the AI gets"
+PREVIEW_TEXT_INFO = "Words in {braces} are filled in during the conversation."
 PREVIEW_MODEL_BOX = {"label": "Model", "allow_custom_value": True,
-                     "info": "The text this model gets from {if model has ...} blocks. Or type a model's name, e.g. claude or google/gemini-3.1-flash-lite."}
+                     "info": "Some text is only for certain models. Pick one, or type a name like claude."}
 PREVIEW_CURRENT_MODEL = "Your current model" # the Model box's choices, as their values
-PREVIEW_EVERY_MODEL = "Every model"
-PREVIEW_CURRENT_MODEL_NAMED = "Your current model: {model}"
-PREVIEW_NOT_SENT = "Your current model: none, your settings don't send this prompt"
+PREVIEW_EVERY_MODEL = "All models"
+PREVIEW_YOURS = " (yours)" # after the name of the model this prompt goes to
+PREVIEW_CURRENT_MODEL_NAMED = "{model}" + PREVIEW_YOURS
+PREVIEW_NOT_SENT = "None: your settings don't use this prompt"
+
+# Custom conditions, below the shared sections on the Prompts tab
+CUSTOM_CONDITIONS_HOW_TO = (
+    "1. Type a name, such as `narration`, in the name box and click **Add condition**. Letters, digits and underscores only.\n"
+    "2. In any prompt or shared section, put the text inside a block:\n\n"
+    "```\n{if narration}\nYsolda: Ysolda adjusted the strap of her satchel, glancing warily down the road.\n{end if}\n```\n"
+    "3. Tick `narration` to send that text. Untick it and the text is left out, lines and all.\n\n"
+    "- Combine it with other conditions: `{if narration and not shout}`. `{else}` works too.\n"
+    "- A tick takes effect right away (with Hot Swap on, from the next request). The preview above follows the ticks.\n"
+    "- To delete one, pick it in the list next to **Delete**. Deleting it doesn't change the prompts that use it: they can't be sent until you "
+    "fix them. To give one a new name, add the new name and delete the old one, then change `{if old_name}` in your prompts."
+)
 
 # The Prompts tab's two layouts, picked in its top right corner
 PROFILES_LAYOUT = "Prompt profiles"
@@ -155,7 +170,7 @@ class SettingsUIConstructor(ConfigValueVisitor):
         return self.__prompt_profile_manager
 
     def __current_conditions(self) -> frozenset[str]:
-        """What the settings on the page make true now, for the prompt preview's "Your current settings\""""
+        """What the settings on the page make true now, for the prompt preview's "With your current settings\""""
         return self.__page_settings.conditions() if self.__page_settings is not None else frozenset()
 
     def __current_model(self, prompt_type: str) -> str:
@@ -165,8 +180,8 @@ class SettingsUIConstructor(ConfigValueVisitor):
     def __preview_model(self, prompt_type: str, picked: str) -> str:
         """The model the preview shows the text for, from what the Model box says. Empty for every model's text"""
         picked = (picked or "").strip()
-        # Starts with: Gradio's Model box takes the shown "Your current model: <name>" as its value once it loses the focus
-        if picked.startswith(PREVIEW_CURRENT_MODEL):
+        # Also the shown text: Gradio's Model box takes "<name> (yours)" or the None line as its value once it loses the focus
+        if picked in (PREVIEW_CURRENT_MODEL, PREVIEW_NOT_SENT) or picked.endswith(PREVIEW_YOURS):
             return self.__current_model(prompt_type)
         return "" if picked == PREVIEW_EVERY_MODEL else picked
 
@@ -938,20 +953,21 @@ class SettingsUIConstructor(ConfigValueVisitor):
             label="Prompt type",
             allow_custom_value=False
         )
-        with gr.Accordion("About this prompt", open=False):
+        with gr.Accordion("About this prompt", open=False, elem_classes="help-fold"):
             about_ui = gr.Markdown(manager.about_markdown(initial_type))
-        with gr.Accordion("Variables", open=False):
+        with gr.Accordion("Variables", open=False, elem_classes="help-fold"):
             variables_ui = gr.Markdown(manager.variables_markdown(initial_type))
-        with gr.Row():
+        with gr.Row(elem_classes="prompt-profile-controls"):
             edit_ui = gr.Dropdown(
                 choices=initial_names,
                 value=initial_edit,
                 label="Edit profile",
-                allow_custom_value=False
+                allow_custom_value=False,
+                scale=1
             )
-            save_btn = gr.Button("Save", variant="primary", size="sm")
-            rename_btn = gr.Button("Rename", size="sm")
-            delete_btn = gr.Button("Delete", variant="secondary", size="sm")
+            save_btn = gr.Button("Save", variant="primary", size="sm", scale=0, min_width=100)
+            rename_btn = gr.Button("Rename", size="sm", scale=0, min_width=100)
+            delete_btn = gr.Button("Delete", variant="secondary", size="sm", scale=0, min_width=100)
         name_ui = gr.Text(value=initial_edit or "", label="Name", max_lines=1)
         text_ui = gr.Textbox(
             value=initial_text or "",
@@ -961,26 +977,6 @@ class SettingsUIConstructor(ConfigValueVisitor):
             interactive=not is_read_only(initial_edit),
             elem_classes=["multiline-textbox", *prompt_box_classes(initial_type)]
         )
-        initial_situations = PromptProfileManager.preview_situation_labels(initial_type)
-        with gr.Accordion(PREVIEW_TITLE, open=False, visible=PromptProfileManager.has_preview(initial_type), elem_classes=PREVIEW_CLASS) as preview_accordion_ui:
-            preview_opened_btn = gr.Button(visible=False, elem_classes=PREVIEW_OPENED_CLASS)
-            preview_situation_ui = gr.Dropdown(
-                choices=initial_situations,
-                value=initial_situations[0] if initial_situations else None,
-                label="Show as",
-                allow_custom_value=False,
-                visible=bool(initial_situations)
-            )
-            preview_model_ui = gr.Dropdown(choices=self.__preview_model_choices(initial_type), value=PREVIEW_CURRENT_MODEL, **PREVIEW_MODEL_BOX)
-            preview_ui = gr.Textbox(
-                value=manager.preview_text(initial_type, initial_text or "", initial_situations[0] if initial_situations else None,
-                                           model=self.__current_model(initial_type), current=self.__current_conditions()),
-                label=PREVIEW_TEXT_LABEL,
-                lines=12,
-                max_lines=12,
-                interactive=False,
-                elem_classes="multiline-textbox"
-            )
         initial_error_message, initial_error_visible = validation_result(initial_type, initial_text or "")
         error_ui = self.__construct_error_message_panel(initial_error_message, is_visible=initial_error_visible)
         active_ui = gr.Dropdown(
@@ -990,11 +986,31 @@ class SettingsUIConstructor(ConfigValueVisitor):
             allow_custom_value=False
         )
         status_ui = gr.Markdown("")
+        initial_situations = PromptProfileManager.preview_situation_labels(initial_type)
+        with gr.Accordion(PREVIEW_TITLE, open=False, visible=PromptProfileManager.has_preview(initial_type), elem_classes=PREVIEW_CLASS) as preview_accordion_ui:
+            preview_opened_btn = gr.Button(visible=False, elem_classes=PREVIEW_OPENED_CLASS)
+            preview_situation_ui = gr.Dropdown(
+                choices=initial_situations,
+                value=initial_situations[0] if initial_situations else None,
+                label=PREVIEW_SITUATION_LABEL,
+                allow_custom_value=False,
+                visible=bool(initial_situations)
+            )
+            preview_model_ui = gr.Dropdown(choices=self.__preview_model_choices(initial_type), value=PREVIEW_CURRENT_MODEL, **PREVIEW_MODEL_BOX)
+            preview_ui = gr.Textbox(
+                value=manager.preview_text(initial_type, initial_text or "", initial_situations[0] if initial_situations else None,
+                                           model=self.__current_model(initial_type), current=self.__current_conditions()),
+                label=PREVIEW_TEXT_LABEL,
+                info=PREVIEW_TEXT_INFO,
+                lines=12,
+                max_lines=12,
+                interactive=False,
+                elem_classes="multiline-textbox"
+            )
 
         # Shared sections: their own box below the profiles, since a section is used by profiles of every prompt type
-        with gr.Column(elem_classes="prompt-editor-subsection"):
-            gr.Markdown("### Shared sections")
-            with gr.Accordion("How shared sections work", open=False):
+        with gr.Accordion("Shared sections", open=False, elem_classes="prompt-editor-subsection"):
+            with gr.Accordion("How shared sections work", open=False, elem_classes="help-fold"):
                 gr.Markdown(
                     "Write a block of prompt text once, then reuse it in any profile. "
                     "In a profile's prompt text, insert the section by name, for example `{roleplay_section}`. "
@@ -1006,18 +1022,19 @@ class SettingsUIConstructor(ConfigValueVisitor):
                     "- `reply_format` comes with Mantella: how NPCs write each reply (voice tags, turn thoughts and an example). Every "
                     "conversation prompt uses it. Mantella's updates to it reach you until you save your own text. **Default** puts Mantella's text back."
                 )
-            with gr.Row():
+            with gr.Row(elem_classes="prompt-profile-controls"):
                 section_edit_ui = gr.Dropdown(
                     choices=initial_section_names,
                     value=initial_section,
                     label="Edit shared section",
-                    allow_custom_value=False
+                    allow_custom_value=False,
+                    scale=1
                 )
                 initial_built_in = manager.is_built_in_section(initial_section)
-                section_save_btn = gr.Button("Save", variant="primary", size="sm")
-                section_rename_btn = gr.Button("Rename", size="sm", visible=not initial_built_in)
-                section_delete_btn = gr.Button("Delete", variant="secondary", size="sm", visible=not initial_built_in)
-                section_default_btn = gr.Button("Default", variant="secondary", size="sm", visible=initial_built_in)
+                section_save_btn = gr.Button("Save", variant="primary", size="sm", scale=0, min_width=100)
+                section_rename_btn = gr.Button("Rename", size="sm", visible=not initial_built_in, scale=0, min_width=100)
+                section_delete_btn = gr.Button("Delete", variant="secondary", size="sm", visible=not initial_built_in, scale=0, min_width=100)
+                section_default_btn = gr.Button("Default", variant="secondary", size="sm", visible=initial_built_in, scale=0, min_width=100)
             section_name_ui = gr.Text(value=initial_section or "", label="Section name", max_lines=1)
             section_text_ui = gr.Textbox(
                 value=initial_section_text or "",
@@ -1032,6 +1049,26 @@ class SettingsUIConstructor(ConfigValueVisitor):
                 is_visible=not initial_section_error.is_success
             )
             section_status_ui = gr.Markdown("")
+
+        # Custom conditions: below the shared sections, since every prompt and section can use them
+        initial_condition_names = manager.custom_condition_names()
+        initial_condition = initial_condition_names[0] if initial_condition_names else None
+        with gr.Accordion("Custom conditions", open=False, elem_classes="prompt-editor-subsection"):
+            gr.Markdown("Your own on/off switches for prompts. Tick one to send the text between `{if its_name}` and `{end if}`.")
+            with gr.Accordion("How custom conditions work", open=False, elem_classes="help-fold"):
+                gr.Markdown(CUSTOM_CONDITIONS_HOW_TO)
+            conditions_ui = gr.CheckboxGroup(choices=initial_condition_names, value=sorted(manager.custom_conditions_on()), label="Your conditions",
+                                             show_label=False, container=False,
+                                             elem_id=CUSTOM_CONDITIONS_BOX_ID) # The prompt colouring reads the names from it
+            # One row: a new condition's name and Add, then the condition to delete and Delete
+            with gr.Row(equal_height=True, elem_classes="prompt-condition-controls"):
+                condition_name_ui = gr.Text(value="", label="Condition name", show_label=False, container=False,
+                                            max_lines=1, placeholder="Condition name, such as narration", scale=3, min_width=160)
+                condition_add_btn = gr.Button("Add condition", variant="primary", size="sm", scale=0, min_width=130)
+                condition_edit_ui = gr.Dropdown(choices=initial_condition_names, value=initial_condition, label="Condition to delete",
+                                                show_label=False, container=False, allow_custom_value=False, scale=2, min_width=140)
+                condition_delete_btn = gr.Button("Delete", variant="secondary", size="sm", scale=0, min_width=90)
+            condition_status_ui = gr.Markdown("", elem_id="prompt-condition-message")
 
         def on_type_change(type_display: str):
             prompt_type = type_id(type_display)
@@ -1184,6 +1221,36 @@ class SettingsUIConstructor(ConfigValueVisitor):
             text = manager.get_section_text(selected) or ""
             return msg, section_validation_panel(text), text, manager.variables_markdown(prompt_type), validation_panel(prompt_type, prompt_text or "")
 
+        def condition_lists(selected: str | None) -> tuple[Any, Any]:
+            """The tick boxes and the list of conditions to delete, as saved, with *selected* picked"""
+            names = manager.custom_condition_names()
+            value = selected if selected in names else (names[0] if names else None)
+            return (gr.update(choices=names, value=sorted(manager.custom_conditions_on())),
+                    gr.update(choices=names, value=value))
+
+        def on_conditions_ticked(ticked: list[str]):
+            ok, changed = manager.set_conditions_on(ticked or [])
+            if not ok:
+                return "Could not save your custom conditions. Check the log."
+            notify_if_needed(changed)
+            return ""
+
+        def on_condition_add(name: str, type_display: str, prompt_text: str):
+            ok, msg = manager.add_condition(name)
+            if not ok:
+                return msg, gr.update(), gr.update(), gr.update(), gr.update()
+            notify_if_needed(True)
+            added = (name or "").strip().lower()
+            # The name box is emptied, ready for the next one
+            return (msg, *condition_lists(added), "", validation_panel(type_id(type_display), prompt_text or ""))
+
+        def on_condition_delete(selected: str, type_display: str, prompt_text: str):
+            ok, msg = manager.delete_condition(selected)
+            if not ok:
+                return msg, gr.update(), gr.update(), gr.update(), gr.update()
+            notify_if_needed(True)
+            return (msg, *condition_lists(None), gr.update(), validation_panel(type_id(type_display), prompt_text or ""))
+
         def on_preview_type_change(type_display: str):
             situations = PromptProfileManager.preview_situation_labels(type_id(type_display))
             return (gr.update(visible=PromptProfileManager.has_preview(type_id(type_display))),
@@ -1301,6 +1368,14 @@ class SettingsUIConstructor(ConfigValueVisitor):
         def on_preview_open(type_display: str, text: str, situation: str, model: str):
             return refresh_preview_models(type_display), refresh_preview(type_display, text, situation, model)
         preview_opened_btn.click(on_preview_open, inputs=preview_inputs, outputs=[preview_model_ui, preview_ui], show_progress="hidden")
+        # Custom conditions: the preview follows the ticks, and the prompt's error message what exists
+        conditions_ui.input(on_conditions_ticked, inputs=[conditions_ui], outputs=[condition_status_ui], show_progress="hidden"
+                            ).then(refresh_preview, inputs=preview_inputs, outputs=[preview_ui], show_progress="hidden")
+        condition_outputs = [condition_status_ui, conditions_ui, condition_edit_ui, condition_name_ui, error_ui]
+        for trigger, handler, inputs in ((condition_add_btn.click, on_condition_add, [condition_name_ui, type_ui, text_ui]),
+                                         (condition_name_ui.submit, on_condition_add, [condition_name_ui, type_ui, text_ui]),
+                                         (condition_delete_btn.click, on_condition_delete, [condition_edit_ui, type_ui, text_ui])):
+            trigger(handler, inputs=inputs, outputs=condition_outputs).then(refresh_preview, inputs=preview_inputs, outputs=[preview_ui], show_progress="hidden")
         return on_type_change, [type_ui], [about_ui, variables_ui, edit_ui, name_ui, text_ui, error_ui, active_ui, status_ui]
 
     def render_prompts_page(self, prompts: ConfigValueGroup, profiles: ConfigValueGroup) -> None:
@@ -1357,13 +1432,14 @@ class SettingsUIConstructor(ConfigValueVisitor):
         manager = self.get_prompt_profile_manager()
         with gr.Accordion(PREVIEW_TITLE, open=False, elem_classes=PREVIEW_CLASS):
             opened_btn = gr.Button(visible=False, elem_classes=PREVIEW_OPENED_CLASS)
-            situation_ui = gr.Dropdown(choices=situations, value=situations[0] if situations else None, label="Show as", allow_custom_value=False,
+            situation_ui = gr.Dropdown(choices=situations, value=situations[0] if situations else None, label=PREVIEW_SITUATION_LABEL, allow_custom_value=False,
                                        visible=bool(situations))
             model_ui = gr.Dropdown(choices=self.__preview_model_choices(prompt_type), value=PREVIEW_CURRENT_MODEL, **PREVIEW_MODEL_BOX)
             preview_ui = gr.Textbox(
                 value=manager.preview_text(prompt_type, str(config_value.value), situations[0] if situations else None,
                                            model=self.__current_model(prompt_type), current=self.__current_conditions()),
                 label=PREVIEW_TEXT_LABEL,
+                info=PREVIEW_TEXT_INFO,
                 lines=12,
                 max_lines=12,
                 interactive=False,

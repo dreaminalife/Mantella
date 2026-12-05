@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from src.config.config_value_constraint import ConfigValueConstraintResult
-from src.config.definitions.prompt_definitions import BuiltInSections, IBuiltInSections, ISharedSections, PromptDefinitions
+from src.config.definitions.prompt_definitions import BuiltInSections, IBuiltInSections, ICustomConditions, ISharedSections, PromptDefinitions
 from src.config.prompt_texts import IPromptTexts
 from src.config.definitions.prompt_request_examples import get_request_examples_markdown
 from src.logs.log_topic import LogTopic
@@ -16,14 +16,17 @@ log = get_topic_logger(LogTopic.SETTINGS_PAGE)
 
 _VARIABLE_RE = re.compile(r"\{(?P<variable>[^{}]+)\}")
 _SECTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# The words a tag is made of: a custom condition with one of these names couldn't be read in {if ...}
+_CONDITION_WORDS = {"not", "and", "or", "model", "note"}
 
 
 from src.prompt_conditions import RESERVED_SECTION_NAMES, near_miss_problem, strip_condition_tags
 from src.prompt_errors import PromptConditionError, PromptSectionError # Re-exported: imported from here throughout
 
 
-class PromptProfileManager(ISharedSections):
-    """Named prompt overlays stored in JSON, and the shared sections that both they and the Prompts tab can use.
+class PromptProfileManager(ISharedSections, ICustomConditions):
+    """Named prompt overlays stored in JSON, the shared sections that both they and the Prompts tab can use, and the player's custom
+    conditions ({if narration}), each ticked or not.
     Each prompt type's list starts with two entries of Mantella's: the deprecated Prompts tab's text (active when nothing else is)
     and Mantella's built-in text. Both need the prompt texts (use_prompt_texts); without them they have no text"""
 
@@ -31,7 +34,7 @@ class PromptProfileManager(ISharedSections):
     DEFAULT_LABEL = "Default"
     FIXED_NAMES = (CLASSIC_LABEL, DEFAULT_LABEL)
     RESERVED_NAMES = {CLASSIC_LABEL, DEFAULT_LABEL, "None"}
-    CURRENT_SETTINGS_LABEL = "Your current settings" # The preview's first situation: what Director Mode and the TTS Service make true now
+    CURRENT_SETTINGS_LABEL = "With your current settings" # The preview's first situation: what Director Mode and the TTS Service make true now
 
     def __init__(self, storage_path: Optional[str] = None, texts: IPromptTexts | None = None, built_in_sections: IBuiltInSections | None = None):
         self._texts = texts
@@ -50,6 +53,7 @@ class PromptProfileManager(ISharedSections):
         self._profiles: dict[str, dict[str, str]] = {}
         self._active: dict[str, Optional[str]] = {}
         self._sections: dict[str, str] = {} # The player's: their own sections, and Mantella's they edited
+        self._conditions: dict[str, bool] = {} # The player's custom conditions, and whether each is ticked
         self._load()
 
     @staticmethod
@@ -174,6 +178,7 @@ class PromptProfileManager(ISharedSections):
         self._profiles = {identifier: {} for identifier, _name, _allowed in self.prompt_types()}
         self._active = {identifier: None for identifier, _name, _allowed in self.prompt_types()}
         self._sections = {}
+        self._conditions = {}
         try:
             if not self.storage_path.exists():
                 log.debug("No prompt profiles found at %s, starting empty", self.storage_path)
@@ -208,6 +213,9 @@ class PromptProfileManager(ISharedSections):
                     for name, text in sections_data.items()
                     if str(name).strip()
                 }
+            conditions_data = data.get("conditions", {})
+            if isinstance(conditions_data, dict):
+                self._conditions = {str(name).strip().lower(): bool(on) for name, on in conditions_data.items() if str(name).strip()}
             if renamed:
                 self._save()
             log.debug("Loaded prompt profiles from %s", self.storage_path)
@@ -216,6 +224,7 @@ class PromptProfileManager(ISharedSections):
             self._profiles = {identifier: {} for identifier, _name, _allowed in self.prompt_types()}
             self._active = {identifier: None for identifier, _name, _allowed in self.prompt_types()}
             self._sections = {}
+            self._conditions = {}
 
     def _save(self) -> bool:
         try:
@@ -225,6 +234,7 @@ class PromptProfileManager(ISharedSections):
                 "profiles": self._profiles,
                 "active": self._active,
                 "sections": self._sections,
+                "conditions": self._conditions,
             }
             with open(self.storage_path, 'w', encoding='utf-8') as handle:
                 json.dump(data, handle, indent=2, ensure_ascii=False)
@@ -457,6 +467,8 @@ class PromptProfileManager(ISharedSections):
             return ConfigValueConstraintResult(f"'{stripped}' is a built-in prompt variable. Choose another name.")
         if stripped.lower() in RESERVED_SECTION_NAMES:
             return ConfigValueConstraintResult(f"'{stripped}' is used by conditional blocks ({{else}}, {{end if}}). Choose another name.")
+        if stripped.lower() in self._conditions:
+            return ConfigValueConstraintResult(f"'{stripped}' is one of your custom conditions. Choose another name.")
         return ConfigValueConstraintResult()
 
     def validate_section_text(self, text: str) -> ConfigValueConstraintResult:
@@ -612,3 +624,69 @@ class PromptProfileManager(ISharedSections):
             return False, "Could not save prompt profiles. Check the log."
         log.info("Deleted shared prompt section '%s'", name)
         return True, f"Deleted '{name}'. Prompts that still use '{{{name}}}' are now invalid."
+
+
+    def custom_condition_names(self) -> list[str]:
+        return sorted(self._conditions)
+
+    def custom_conditions_on(self) -> set[str]:
+        return {name for name, on in self._conditions.items() if on}
+
+    def validate_condition_name(self, name: str) -> ConfigValueConstraintResult:
+        """A custom condition's name: one word that no variable, shared section, tag or condition of Mantella's uses. Upper and lower
+        case don't matter (it is saved in lower case, as conditions are read)"""
+        stripped = (name or "").strip()
+        lowered = stripped.lower()
+        if not stripped:
+            return ConfigValueConstraintResult("Enter a condition name.")
+        if not _SECTION_NAME_RE.fullmatch(stripped):
+            return ConfigValueConstraintResult("Use a name like narration: letters, digits, and underscores only.")
+        if lowered in PromptDefinitions.built_in_condition_names():
+            return ConfigValueConstraintResult(f"'{lowered}' is one of Mantella's own conditions. Choose another name.")
+        if lowered in RESERVED_SECTION_NAMES or lowered in _CONDITION_WORDS:
+            return ConfigValueConstraintResult(f"'{lowered}' is a word conditional blocks use, like {{if not shout}}. Choose another name.")
+        if lowered in {variable.lower() for variable in self.builtin_variables()}:
+            return ConfigValueConstraintResult(f"'{lowered}' is a built-in prompt variable. Choose another name.")
+        if lowered in {section.lower() for section in self.get_section_names()}:
+            return ConfigValueConstraintResult(f"'{lowered}' is a shared section. Choose another name.")
+        return ConfigValueConstraintResult()
+
+    def add_condition(self, name: str) -> tuple[bool, str]:
+        """A new custom condition, not ticked"""
+        result = self.validate_condition_name(name)
+        if not result.is_success:
+            return False, result.error_message
+        lowered = name.strip().lower()
+        if lowered in self._conditions:
+            return False, f"'{lowered}' already exists."
+        self._conditions[lowered] = False
+        if not self._save():
+            del self._conditions[lowered]
+            return False, "Could not save prompt profiles. Check the log."
+        log.info("Created custom condition '%s'", lowered)
+        return True, f"Added '{lowered}'. Tick it to send the text between {{if {lowered}}} and {{end if}}."
+
+    def delete_condition(self, name: str) -> tuple[bool, str]:
+        if not name or name not in self._conditions:
+            return False, "Pick a condition to delete."
+        previous = dict(self._conditions)
+        del self._conditions[name]
+        if not self._save():
+            self._conditions = previous # Kept as the file still has it
+            return False, "Could not save prompt profiles. Check the log."
+        log.info("Deleted custom condition '%s'", name)
+        return True, f"Deleted '{name}'. Prompts that still use {{if {name}}} can't be sent until you change them."
+
+    def set_conditions_on(self, names: list[str]) -> tuple[bool, bool]:
+        """Ticks these custom conditions and unticks the others. Returns (success, whether anything changed)"""
+        ticked = {name for name in names or []}
+        updated = {name: name in ticked for name in self._conditions}
+        if updated == self._conditions:
+            return True, False
+        previous = self._conditions
+        self._conditions = updated
+        if not self._save():
+            self._conditions = previous
+            return False, False
+        log.info("Custom conditions ticked: %s", ", ".join(sorted(self.custom_conditions_on())) or "none")
+        return True, True

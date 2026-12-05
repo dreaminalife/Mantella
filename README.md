@@ -93,9 +93,16 @@ Mantella needs these mods to work. Install each one with your mod manager, excep
 
 ## Step 2: Install Mantella
 
-1. Download and install Mantella Remake.zip from the newest release.
-2. Turn the mod on: tick its box in MO2, or press **Enable** in Vortex.
-3. In MO2's right-hand **Plugins** list, make sure `Mantella.esp` is ticked.
+Mantella Remake comes in two downloads, and you need both. Install them as two separate mods. They share no files, so their order doesn't matter.
+
+1. **The mod:** on Mantella Remake's Nexus page, open **Files** and press **Mod Manager Download** on **Mantella Remake**.
+2. **The program:** open the [newest release on GitHub](https://github.com/dreaminalife/Mantella/releases/latest). Under **Assets**, download **Mantella Remake - Program.zip**, then install it from the file:
+   - **MO2:** press the **Install a new mod from an archive** button (top left, above the mod list) and pick the zip.
+   - **Vortex:** drag the zip onto the **Mods** page.
+3. Turn both mods on: tick their boxes in MO2, or press **Enable** in Vortex.
+4. In MO2's right-hand **Plugins** list, make sure `Mantella.esp` is ticked.
+
+Why two? Nexus checks every upload that has a program in it by hand, which takes weeks. The program is on GitHub instead, so you get its updates the day they're out.
 
 <details>
 <summary><b>Already have the original Mantella?</b></summary>
@@ -104,10 +111,10 @@ Check its version in your mod manager (MO2's **Version** column).
 
 **Version 0.14:** turn it off. Follow **Don't want to keep the original Mantella?** below.
 
-**Older versions:** keep it installed and turned on. Install Mantella Remake as its own mod, then make it load after the original, so its files win wherever both mods have the same file:
+**Older versions:** keep it installed and turned on. Install both Mantella Remake downloads as their own mods, then make them load after the original, so their files win wherever they and the original have the same file:
 
-- **MO2:** drag Mantella Remake below Mantella in the left-hand mod list.
-- **Vortex:** when Vortex shows a conflict between them, set Mantella Remake to load after Mantella.
+- **MO2:** drag Mantella Remake and Mantella Remake - Program below Mantella in the left-hand mod list.
+- **Vortex:** when Vortex shows a conflict with Mantella, set the Mantella Remake mod to load after Mantella. Do the same for Mantella Remake - Program.
 
 Mantella Remake replaces every file the two share, so they don't fight. The original keeps two things for you: your keys (the `*_SECRET_KEY.txt` files inside it) and its Piper voices. Your settings and what NPCs remember are in `Documents\My Games\Mantella`, so they carry over either way.
 
@@ -136,10 +143,12 @@ Windows Defender and some antivirus programs flag new programs they haven't seen
 
 ### Updating Mantella Remake
 
-1. Download the new Mantella Remake.zip.
-2. **MO2:** install it the same way. MO2 asks what to do with the Mantella Remake you already have: pick **Replace**. **Vortex:** install it, then remove the old version.
+Most updates only change the program. Each update says which of the two downloads changed. Not sure? Update both.
 
-Your settings, keys, voices and what NPCs remember aren't kept in Mantella Remake's own mod folder, so an update keeps them. Keep the original Mantella where it is.
+1. Download the new file the same way you got the old one: the mod from Nexus, the program from the [newest release on GitHub](https://github.com/dreaminalife/Mantella/releases/latest).
+2. **MO2:** install it the same way. MO2 asks what to do with the one you already have: pick **Replace**. **Vortex:** install it, then remove the old version.
+
+Your settings, keys, voices and what NPCs remember aren't kept in Mantella Remake's own mod folders, so an update keeps them. Keep the original Mantella where it is.
 
 ### Restarting Mantella exe
 
@@ -820,9 +829,9 @@ An earlier conversation got stuck and never ended. Every NPC you pick joins that
 
 Still stuck after both? Clean Mantella out of your save with ReSaver, from [Fallrim Tools](https://www.nexusmods.com/skyrimspecialedition/mods/5031):
 
-1. In your mod manager, untick Mantella Remake and the original Mantella. Load your save, make a new save, and quit.
+1. In your mod manager, untick both Mantella Remake mods and the original Mantella. Load your save, make a new save, and quit.
 2. Open that new save in ReSaver. Pick **Clean** → **Remove unattached instances**, then **Clean** → **Remove undefined elements**, and save.
-3. Tick both Mantella mods again and load the cleaned save. When you see "Please save and reload to activate Mantella.", save and load once more.
+3. Tick the Mantella mods again and load the cleaned save. When you see "Please save and reload to activate Mantella.", save and load once more.
 
 Mantella's in-game menu settings go back to their defaults. Your keys, voices and what NPCs remember are kept outside your save, so they stay.
 
@@ -838,7 +847,7 @@ Check that the mod and `Mantella.esp` are both ticked in your mod manager, and t
 <details>
 <summary><b>The black window doesn't open, or closes right away</b></summary>
 
-Allow `Mantella.exe` in your antivirus and firewall. Don't start it with a shortcut in MO2 or Vortex: it starts by itself with the game. To start it again, see [Restarting Mantella](#restarting-mantella).
+Check that **Mantella Remake - Program** is installed and turned on: it holds `Mantella.exe` (see [Step 2](#step-2-install-mantella)). Allow `Mantella.exe` in your antivirus and firewall. Don't start it with a shortcut in MO2 or Vortex: it starts by itself with the game. To start it again, see [Restarting Mantella](#restarting-mantella).
 
 </details>
 

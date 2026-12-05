@@ -44,6 +44,28 @@ class BuiltInSections(IBuiltInSections):
         return self._SECTION_RE.sub(lambda match: sections.get(match.group("name"), match.group(0)), text or "")
 
 
+class ICustomConditions(ABC):
+    """The player's own conditions: on/off switches they make on the Prompts tab and use in any prompt, such as {if narration}"""
+
+    @abstractmethod
+    def custom_condition_names(self) -> list[str]:
+        """Every custom condition, ticked or not"""
+
+    @abstractmethod
+    def custom_conditions_on(self) -> set[str]:
+        """The ticked ones"""
+
+
+class NoCustomConditions(ICustomConditions):
+    """Until the prompt profiles are loaded, and in Fallout 4's prompts' checks: none"""
+
+    def custom_condition_names(self) -> list[str]:
+        return []
+
+    def custom_conditions_on(self) -> set[str]:
+        return set()
+
+
 # The kinds of voice a speaking prompt's preview can show: (in plain words, the voice tag conditions that are true then)
 _VOICE_KINDS: list[tuple[str, frozenset[str]]] = [
     ("Voice takes no sounds or directions", frozenset()),
@@ -202,8 +224,7 @@ End the response with one private thought per NPC who spoke, after all spoken li
 <<thought Full Name>> A few short sentences in the first person: how they feel about what just happened and about the people involved{if not director and not radiant and not npc_event} (including {player_name}){end if}.
 <<action next turn Full Name>> One impactful thing they will do next turn that moves the {if npc_event}scene{else}conversation{end if} forward: an action that changes the situation, or a new topic they will bring up. Not a small gesture like leaning on a wall or crossing their arms. State exactly what they will do, say or ask, with no "if..., then..." or "only if...".
 {end if}
-{note: EXAMPLE. One reply written the way the AI should write it. Its spoken line only has the tags the voices take. Not sent when the voices take no tags and Turn Thoughts is off.}
-{if turn_thoughts or audio_tags or directions}
+{note: EXAMPLE. One reply written the way the AI should write it. Its spoken line only has the tags the voices take, and its thought only shows while Turn Thoughts is on.}
 
 ### Example
 {if word_styles}
@@ -223,8 +244,7 @@ Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile,
 <<thought Ysolda>> My heart is hammering against my ribs standing out here in the open. If the guards catch wind of this shipment, my trading license is forfeit.
 <<action next turn Ysolda>> I need to make the handoff quickly and get back behind the city gates.
 {end if}
-
-{end if}"""
+"""
     # A prompt tells the AI about voice tags when it has a block for them (one of their conditions, in a tag alone on its line) or one of
     # their variables: through {reply_format}, or a part of its own. A condition inside a sentence only mentions them, such as the
     # Multi-NPC Director Prompt's "(the voice tags below are allowed)"
@@ -330,6 +350,36 @@ Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile,
         """The situation conditions a merged prompt knows. None for a prompt type without them (model conditions work in every prompt)"""
         return PromptDefinitions.PROMPT_CONDITIONS.get(prompt_type) if prompt_type else None
 
+    # The player's custom conditions (the prompt profiles hold them), used by every prompt sent to an AI model
+    _custom_conditions: ICustomConditions = NoCustomConditions()
+
+    @staticmethod
+    def use_custom_conditions(custom_conditions: ICustomConditions) -> None:
+        """Where the player's custom conditions come from: set once the prompt profiles are loaded"""
+        PromptDefinitions._custom_conditions = custom_conditions
+
+    @staticmethod
+    def built_in_condition_names() -> frozenset[str]:
+        """Every situation condition of Mantella's, in any prompt. A custom condition can't take one of these names"""
+        return frozenset(name for conditions in PromptDefinitions.PROMPT_CONDITIONS.values() for name in conditions)
+
+    @staticmethod
+    def custom_condition_names() -> set[str]:
+        """The player's custom conditions. One with the name of a condition of Mantella's (a newer Mantella may add it) is left out:
+        Mantella's wins"""
+        return set(PromptDefinitions._custom_conditions.custom_condition_names()) - PromptDefinitions.built_in_condition_names()
+
+    @staticmethod
+    def _known_conditions(prompt_type: str | None) -> set[str]:
+        """The conditions a prompt may use: its situations and the player's custom conditions (model conditions are always allowed)"""
+        return set(PromptDefinitions.get_conditions(prompt_type) or ()) | PromptDefinitions.custom_condition_names()
+
+    @staticmethod
+    def _true_conditions(active: set[str] | frozenset[str] | None) -> set[str]:
+        """The situation's conditions and the ticked custom conditions"""
+        ticked = PromptDefinitions._custom_conditions.custom_conditions_on() & PromptDefinitions.custom_condition_names()
+        return set(active or ()) | ticked
+
     @staticmethod
     def find_condition_problem(prompt_type: str | None, text: str) -> str | None:
         """What is wrong with the conditional blocks of a prompt of this type, in plain words. None if nothing is"""
@@ -339,8 +389,7 @@ Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile,
             if has_notes(text):
                 return "Notes like {note: ...} don't work here: this text goes to speech-to-text as it is written."
             return None
-        conditions = PromptDefinitions.get_conditions(prompt_type) or ()
-        return find_condition_error(text, set(conditions), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""))
+        return find_condition_error(text, PromptDefinitions._known_conditions(prompt_type), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""))
 
     @staticmethod
     def apply_prompt_conditions(prompt_type: str | None, text: str, active: set[str] | frozenset[str] | None) -> str:
@@ -353,8 +402,8 @@ Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile,
         if prompt_type in PromptDefinitions.PROMPTS_WITHOUT_BLOCKS:
             return text
         text = BuiltInSections().expand_sections(text) # Left by a text that didn't go through the prompt profiles, which expand them first
-        conditions = PromptDefinitions.get_conditions(prompt_type) or ()
-        applied = apply_conditions(text, set(active or ()), set(conditions), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""))
+        applied = apply_conditions(text, PromptDefinitions._true_conditions(active), PromptDefinitions._known_conditions(prompt_type),
+                                   PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""))
         return hold_model_blocks(applied)
 
     @staticmethod
@@ -367,8 +416,8 @@ Ysolda: The buyer's late. Keep your voice down. The guards are close. Now smile,
         if prompt_type in PromptDefinitions.PROMPTS_WITHOUT_BLOCKS:
             return text
         text = BuiltInSections().expand_sections(text)
-        conditions = PromptDefinitions.get_conditions(prompt_type) or ()
-        return apply_conditions(text, set(active or ()), set(conditions), PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""), model or None)
+        return apply_conditions(text, PromptDefinitions._true_conditions(active), PromptDefinitions._known_conditions(prompt_type),
+                                PromptDefinitions.CONDITION_EXPLANATIONS.get(prompt_type or ""), model or None)
     
     ALLOWED_PROMPT_VARIABLES_RADIANT = [
                                 "game",
@@ -1805,7 +1854,7 @@ If {name} does nothing, do not call any functions."""
         if not conditions:
             return ("**Model conditions:** write text for some AI models only inside `{if model has claude}` ... `{else}` ... `{end if}`. "
                     "Only the text for the model that gets this prompt is sent. A tag alone on its line takes its whole line with it. "
-                    f"{PromptDefinitions.MODEL_CONDITION_MEANING}\n\n{PromptDefinitions.NOTE_MEANING}")
+                    f"{PromptDefinitions.MODEL_CONDITION_MEANING}\n\n{PromptDefinitions.CUSTOM_CONDITION_MEANING}\n\n{PromptDefinitions.NOTE_MEANING}")
         lines = ["**Conditional blocks:** write what differs between situations inside `{if ...}` ... `{else if ...}` ... `{else}` ... `{end if}`. "
                  "Only the text for the situation at hand is sent. A tag alone on its line takes its whole line with it. "
                  "Conditions can be combined with `not`, `and` and `or`, for example `{if shout or npc_event}`.",
@@ -1817,8 +1866,12 @@ If {name} does nothing, do not call any functions."""
         if none_meaning:
             lines.append(f"- {none_meaning}")
         lines.append(f"- `model has ...`, `model is ...`: {PromptDefinitions.MODEL_CONDITION_MEANING}")
-        lines += ["", PromptDefinitions.NOTE_MEANING]
+        lines += ["", PromptDefinitions.CUSTOM_CONDITION_MEANING, "", PromptDefinitions.NOTE_MEANING]
         return "\n".join(lines)
+
+    # The player's own conditions, in the player's words
+    CUSTOM_CONDITION_MEANING = ("**Your own conditions:** make one under **Custom conditions**, below the shared sections, such as `narration`. "
+                                "Write `{if narration}` ... `{end if}` in any prompt, and that text is only sent while `narration` is ticked.")
 
     # How to write a note (src/prompt_conditions.py, NOTE_RE), in the player's words
     NOTE_MEANING = ("**Notes:** `{note: what this part does}` explains a part of the prompt to whoever reads it here. The AI never gets it. "

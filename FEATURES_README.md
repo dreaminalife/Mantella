@@ -1179,7 +1179,7 @@ Edit the section once and every prompt that uses it sends the new text on the ne
 - Sections are stored with the profiles in `data/prompt_profiles.json`.
 - A section can contain built-in variables such as `{name}` or `{player_name}`. They are filled in when the prompt is sent, the same as if you had typed them into the profile.
 - A section **cannot** contain another shared section.
-- Section names can only use letters, digits, and underscores, and cannot reuse a built-in variable name (e.g. `bio`).
+- Section names can only use letters, digits, and underscores, and cannot reuse a built-in variable name (e.g. `bio`) or the name of one of your [custom conditions](#conditional-blocks).
 - Sections work in active prompt profiles and on the Prompts tab. Fallout 4's prompts don't take them.
 
 **Mantella's own section: `reply_format`.** It is always in the **Shared sections** list. It tells the AI how NPCs write each reply, in three parts:
@@ -1233,7 +1233,7 @@ Only the text for the situation at hand is sent. In Shout, the LLM reads the fir
 - **Combining:** `not`, `and` and `or`, for example `{if shout or say_to_room}` or `{if not director}`.
 - **Lines:** a tag on a line of its own takes that whole line with it, and so do the lines of a part that is left out, so no empty gaps are left. A tag can also sit inside a line: `You are in {location}{if shout}, where people can hear you{end if}.`
 - **Notes:** `{note: what this part does}` explains a part of the prompt to whoever reads it. The AI never gets it. A note on a line of its own takes that whole line with it. Keep a note on one line, with no curly brackets inside. Notes work wherever model conditions do. Mantella's `reply_format` section uses them to explain each of its parts.
-- **Where they work:** the conditions below work only in the prompts listed with them. Model conditions (below) work in every prompt that goes to an AI model. Both work in the Prompts tab and in prompt profiles.
+- **Where they work:** the conditions below work only in the prompts listed with them. Model conditions and your own custom conditions (both below) work in every prompt that goes to an AI model. All of them work in the Prompts tab and in prompt profiles.
 
 **Which prompts take conditions**
 
@@ -1295,7 +1295,33 @@ Never write out your reasoning.
 - They combine with `not`, `and`, `or` and the other conditions: `{if shout and not model has deepseek}`.
 - The model checked is the one the prompt is actually sent to: the model set for that prompt, an NPC's own model, a model from a profile, or the **Fallback model** when it takes over.
 
-**Preview.** Under every prompt that goes to an AI model, in the Prompts tab and in the Prompt Profiles editor, **Preview** shows the text that is sent, as it is with your settings each time you open it. For the prompts above, pick the situation in **Show as**. It starts on **Your current settings**: the text as it is sent with your settings as they are now, Director Mode and your TTS Service with its Audio tags and Directions. The NPC's own voice service from their bio isn't counted, and for prompts that only change with what happens in the game (an event, a shout) you pick the situation yourself. **Model** starts on **Your current model**, the model this prompt goes to with your settings now, and names it. Pick **Every model** to see every model's text, or type a model's name to see what that model gets. A prompt for NPCs in a group (Director Mode, Game Master Mode) also goes to the Single NPC Model when only one NPC takes part; the preview shows the Multi-NPC Model for it. Random model picks and an NPC's own model from their bio aren't counted. Variables are left as `{name}`, since there is no conversation to fill them from. Shared sections are filled in.
+**Custom conditions**
+
+**Prompts tab** → **Custom conditions**, below **Shared sections**.
+
+Your own on/off switches. Make one called `narration`, then write in any prompt or shared section:
+
+```text
+{if narration}
+Ysolda: Ysolda adjusted the strap of her satchel, glancing warily down the road.
+{end if}
+```
+
+Tick `narration` and that line is sent. Untick it and the line is left out, with no gap.
+
+- **Make one:** type a name in the name box (it says "Condition name, such as narration") and click **Add condition**. A new condition starts unticked. Names use letters, digits and underscores. Capitals become lower case, the way tags are read.
+- **Names you can't use:** Mantella's own conditions (`shout`, `director`…), the words tags are made of (`if`, `else`, `not`, `and`, `or`, `model`…), built-in variables (`name`) and shared section names.
+- **Where they work:** every prompt that goes to an AI model, in the Prompts tab and in prompt profiles, and in shared sections. Not in **Speech-to-Text Names**.
+- **Combining:** with each other and with Mantella's conditions: `{if narration and not shout}`. `{else if …}` and `{else}` work too.
+- **When a tick counts:** right away, for every NPC (with [Hot Swap](#hot-swap) on, from the next request). The **Preview** follows the ticks.
+- **Delete one:** pick it in the list next to **Delete** and click it. To give one a new name, add the new name, delete the old one and change `{if old_name}` in your prompts.
+- **Deleting** a condition doesn't change the prompts that use it. They count as broken until you fix them, and saving them is refused. A deleted condition never just counts as unticked, so text never disappears without a warning:
+  - A prompt profile that uses it makes Mantella refuse that LLM call. So does a Prompts tab prompt, until Mantella next starts.
+  - When Mantella starts, a Prompts tab prompt in `config.ini` that uses it is set aside. You hear the error sound, Mantella uses its built-in text for that prompt, and your text stays in `config.ini` until you fix it.
+- If a later Mantella update adds a condition of its own with the same name as yours, Mantella's wins and yours is ignored.
+- They are saved with the shared sections in `data/prompt_profiles.json`.
+
+**Preview.** Under every prompt that goes to an AI model, in the Prompts tab and in the Prompt Profiles editor, open **See what the AI gets** to read the text that is sent, as it is with your settings each time you open it. For the prompts above, pick the situation in **Situation**. It starts on **With your current settings**: the text as it is sent with your settings as they are now, Director Mode and your TTS Service with its Audio tags and Directions. The NPC's own voice service from their bio isn't counted, and for prompts that only change with what happens in the game (an event, a shout) you pick the situation yourself. **Model** starts on the model this prompt goes to with your settings now, marked **(yours)**, or on **None** when your settings don't use this prompt. Pick **All models** to see every model's text, or type a model's name to see what that model gets. A prompt for NPCs in a group (Director Mode, Game Master Mode) also goes to the Single NPC Model when only one NPC takes part; the preview shows the Multi-NPC Model for it. Random model picks and an NPC's own model from their bio aren't counted. Words in `{braces}` are left as they are, since they are filled in during the conversation. Shared sections are filled in.
 
 **Broken blocks block the request.** A missing `{end if}`, an `{else}` with no `{if}`, or a condition the prompt doesn't know is rejected when you save, with a message that says what is wrong. So is a tag that is almost right, like `{endif}`, `{elif shout}` or `{If shout}`: the message says how to write it. Tags are lower case. A shared section can't be named `else`, `if`, `end`, `endif`, `elif`, `elseif` or `fi`, since it would be read as a tag. If one reaches a conversation anyway, Mantella refuses the LLM call and logs `Refusing LLM call. The prompt's conditional blocks are broken: ...`.
 
