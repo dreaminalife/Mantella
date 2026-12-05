@@ -143,8 +143,8 @@ Your settings and what NPCs remember stay in `Documents\My Games\Mantella`, so t
 
 </details>
 
-### Restarting Mantella exe
-
+### The correct way of starting Mantella exe file
+**NEVER double-click the exe!** Started that way, NPCs can stay silent and their mouths don't move.
 Mantella starts by itself when you launch the game, so you never need to start `Mantella.exe` yourself. If its black window closes, or you want a fresh start, open the Mantella menu in the game (Esc → **System** → **Mod Configuration** → **Mantella** → **Advanced**) and pick **Restart Mantella.exe**. It closes the Mantella that's running and starts a new one.
 
 ## Step 3: Connect the AI models that write NPC answers
