@@ -2,6 +2,16 @@
 
 Trying my best to explain why I added these features and how to make the most of them.
 
+**Have a question, don't feel like reading, or want to explore more?** Copy the text below into **ChatGPT** or **Claude** and add your question at the end. 99% of the time, your question will be answered.
+
+```
+Read these two guides for the Skyrim mod Mantella Remake, then answer my question using them:
+https://github.com/dreaminalife/Mantella#mantella-remake-handbook
+https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md
+
+My question: 
+```
+
 ## Directory
 
 **Character knowledge Expansion** — what NPCs know about themselves and the world

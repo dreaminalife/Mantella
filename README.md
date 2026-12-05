@@ -21,6 +21,8 @@ This guide has five parts:
 
 Follow the steps in order. You can skip anything marked **Optional**.
 
+**Already have the original Mantella or my add-ons?** Follow the steps too, and in Step 2 read [Updating from the original Mantella or my add-ons](#updating-from-the-original-mantella-or-my-add-ons).
+
 ## Before you start
 
 Check these four things first. Most install problems come from one of them.
@@ -105,18 +107,26 @@ Mantella Remake comes in two downloads, and you need both. Install them as two s
 Why two? Nexus checks every upload that has a program in it by hand, which takes weeks. The program is on GitHub instead, so you get its updates the day they're out.
 
 <details>
-<summary><b>Already have the original Mantella?</b></summary>
+<summary><b>Windows may warn you about <code>Mantella.exe</code></b></summary>
+
+Windows Defender and some antivirus programs flag new programs they haven't seen before. If it gets blocked, allow it, and allow it through the firewall when Windows asks. Mantella only talks to the services you sign up for below.
+
+</details>
+
+### Updating from the original Mantella or my add-ons
+
+Read this if you already have an older version of Mantella or one of my add-ons installed.
+
+<details>
+<summary><b>Already have the original Mantella or my add-ons?</b></summary>
 
 Check its version in your mod manager (MO2's **Version** column).
 
-**Version 0.14:** turn it off. Follow **Don't want to keep the original Mantella?** below.
+**Version 0.14:** turn it off, then you need to follow **Don't want to keep the original Mantella?** below.
 
-**Older versions:** keep it installed and turned on. Install both Mantella Remake downloads as their own mods, then make them load after the original, so their files win wherever they and the original have the same file:
+**Older versions:** keep it installed and turned on. Install both Mantella Remake downloads as their own mods, then make them load after the original
 
-- **MO2:** drag Mantella Remake and Mantella Remake - Program below Mantella in the left-hand mod list.
-- **Vortex:** when Vortex shows a conflict with Mantella, set the Mantella Remake mod to load after Mantella. Do the same for Mantella Remake - Program.
-
-Mantella Remake replaces every file the two share, so they don't fight. The original keeps two things for you: your keys (the `*_SECRET_KEY.txt` files inside it) and its Piper voices. Your settings and what NPCs remember are in `Documents\My Games\Mantella`, so they carry over either way.
+**My add-ons:** You can just turn them off.
 
 </details>
 
@@ -126,18 +136,11 @@ Mantella Remake replaces every file the two share, so they don't fight. The orig
 You can remove it. Do these first, because some of your things live inside it:
 
 1. **Your keys.** Open the original's mod folder (MO2: right-click it → **Open in Explorer**; Vortex: its menu → **Open in File Manager**). Copy every `*_SECRET_KEY.txt` file you find next to `Mantella.esp`, such as `GPT_SECRET_KEY.txt`, into Mantella Remake's mod folder, also next to its `Mantella.esp`.
-2. **Optional: Piper voices**, if you use them: copy them into a mod of their own (see Optional: Piper voices in Step 4). Don't need Piper? Skip this: Mantella switches you to Pocket TTS by itself and says so in the black window.
-3. **Optional: Your own user folder**, if you set one in `custom_user_folder.ini` (in its `SKSE\Plugins\MantellaSoftware` folder): note the folder written there, and set it again afterwards (see **"FileNotFoundError" in the black window** in Questions and Answers).
+2. **Optional: Piper voices.** If you use them, copy them into a mod of their own (see [Handbook: Step 4](#step-4-give-npcs-their-own-voices)). Don't need Piper? Skip this: Mantella switches you to Pocket TTS by itself and says so in the black window.
+3. **Optional: Your own user folder.** If you set one in `custom_user_folder.ini` (in its `SKSE\Plugins\MantellaSoftware` folder): note the folder written there, and set it again afterwards (see [Handbook: Questions and Answers](#installing-and-starting)).
 4. Remove the original Mantella in your mod manager, then start the game with Mantella Remake.
 
 Your settings and what NPCs remember stay in `Documents\My Games\Mantella`, so they carry over.
-
-</details>
-
-<details>
-<summary><b>Windows may warn you about <code>Mantella.exe</code></b></summary>
-
-Windows Defender and some antivirus programs flag new programs they haven't seen before. If it gets blocked, allow it, and allow it through the firewall when Windows asks. Mantella only talks to the services you sign up for below.
 
 </details>
 
@@ -239,7 +242,7 @@ Pocket TTS needs a free Hugging Face sign-in, done once:
 
 **Skipped the sign-in?** NPCs still talk, but each one gets one of a few built-in voices instead of their own.
 
-Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services. We highly recommend **HeyGen** and **Iodine**: more expressive than Inworld, and significantly cheaper. For HeyGen's voices for free, pick **HeyGen Turbo Free** under **OpenRouter**: your OpenRouter key works there too.
+Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services. We highly recommend **HeyGen** and **Iodine**: more expressive than Inworld, and significantly cheaper. For HeyGen's voices for free, pick **HeyGen Turbo Free** under **OpenRouter**: your OpenRouter key works there too.
 
 <details>
 <summary><b>Optional: Piper voices</b></summary>
@@ -296,7 +299,7 @@ Mantella starts with typing: during a conversation, press **H** to open the typi
 
 **Want to talk instead?** You hold a key while you speak, and let go to send your line. Mantella only listens while the key is down, so it won't pick up you chatting with someone in your room. Set it up like this:
 
-1. **Pick a speech-to-text service.** It turns what you say into text. [Speech-to-Text Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#speech-to-text-services) shows how (see its **Quick start**).
+1. **Pick a speech-to-text service.** It turns what you say into text. [Speech-to-Text Services](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#speech-to-text-services) shows how (see its **Quick start**).
 2. **Set your talk key.** On Mantella's settings page, open the **Speech-to-Text** tab. Under **Talking**, turn on **Enable PTT** (push-to-talk), then type your key in **PTT Hotkey**. It's **V** until you change it. A letter, a number, **F1** to **F12**, **SPACE**, **TAB**, **ENTER**, **SHIFT**, **CTRL**, **ALT** or an arrow key works; mouse buttons don't. Pick a key Skyrim doesn't use, because the game still reacts to it too.
 3. **Turn on the microphone.** In the game, in the same Mantella menu → **General**, turn on **Microphone → Enabled**.
 4. **Make sure Mantella hears the right microphone.** Set yours as the default in Windows (Settings → System → Sound → Input), and unplug or turn off other microphones, such as a webcam's.
@@ -318,23 +321,23 @@ Congrats! Now you got Mantella Remake working. We know this might feel overwhelm
 - **Talk to a group:** during a talk, look at another NPC and press your **Start Conversation / Add NPC** key to add them. To take someone out, look at them and press your **End Conversation / Remove NPC** key.
 - **Other kinds of conversations:** hold your **Open Conversation Wheel** key (from Step 5) and pick one:
   - **Companions:** talk with all your companions nearby at once.
-  - **Say to Room:** say something out loud to nobody in particular, and see who answers. [More](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#say-something-to-the-room)
-  - **NPC Event:** NPCs near you start a scene of their own. Watch it, or pick **Step in** to join. [More](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-events)
-  - **Approach:** if someone nearby has a reason to talk to you, they come over. [More](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-initiative)
+  - **Say to Room:** say something out loud to nobody in particular, and see who answers. [More](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#say-something-to-the-room)
+  - **NPC Event:** NPCs near you start a scene of their own. Watch it, or pick **Step in** to join. [More](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-events)
+  - **Approach:** if someone nearby has a reason to talk to you, they come over. [More](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-initiative)
 - **During a conversation**, the wheel offers more:
-  - **Shout:** everyone in earshot hears you and can join in. [More](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#shout)
-  - **Talk Event:** something unplanned happens to the people you're talking with, and they react. [More](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#talk-nearby-and-random-events)
+  - **Shout:** everyone in earshot hears you and can join in. [More](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#shout)
+  - **Talk Event:** something unplanned happens to the people you're talking with, and they react. [More](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#talk-nearby-and-random-events)
   - **Nearby Event:** something happens among people nearby, and Shout turns on so they can join.
   - **Random Event:** either one. Mantella decides.
-- **Director Mode:** you're not in the scene, you direct it. What you type becomes something that happens, like *A guard bursts in, shouting that a dragon is attacking*, and the NPCs act it out. Turn it on in the settings page → **Large Language Model** tab → **Multi Conversation Director Mode**. [More](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#multi-conversation-director-mode)
+- **Director Mode:** you're not in the scene, you direct it. What you type becomes something that happens, like *A guard bursts in, shouting that a dragon is attacking*, and the NPCs act it out. Turn it on in the settings page → **Large Language Model** tab → **Multi Conversation Director Mode**. [More](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#multi-conversation-director-mode)
 
-**Want to know more?** [The feature guide](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md) explains each kind of conversation and how to make the most of it.
+**Want to know more?** [The feature guide](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md) explains each kind of conversation and how to make the most of it.
 
-**Something not working?** See [Questions and Answers](#questions-and-answers) at the end of this guide, or [the feature guide](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md).
+**Something not working?** See [Questions and Answers](#questions-and-answers) at the end of this guide, or [the feature guide](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md).
 
 # Part 2: Fine-Tune Your Experience
 
-Part 1 sets everything to a starting choice that works for most players. This part explains the big choices you can change, so you can pick what suits your PC, your language and your budget. Each section links to the [feature guide](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md) for the full setup.
+Part 1 sets everything to a starting choice that works for most players. This part explains the big choices you can change, so you can pick what suits your PC, your language and your budget. Each section links to the [feature guide](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md) for the full setup.
 
 ## Speech-to-text: how NPCs hear you
 
@@ -351,7 +354,7 @@ Speech-to-text turns what you say into the microphone into text, which Mantella 
 
 Personally I would recommend Deepgram because it has 200 USD free credit which you can use forever, and it is online so no need to download anything. It is also fast and accurate. See the links below for details.
 
-**Which one to pick:** [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) compares every service, and [Speech-to-Text Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#speech-to-text-services) sets each one up.
+**Which one to pick:** [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#which-voice-and-speech-service-to-pick) compares every service, and [Speech-to-Text Services](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#speech-to-text-services) sets each one up.
 
 **To switch:** settings page → **Speech-to-Text** tab → **Speech-to-Text Service**, then press **Test** at the end of the page. If NPCs cut you off mid-sentence, raise **Pause Threshold** on the same tab.
 
@@ -375,7 +378,7 @@ Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutc
 
 **Laughs, moods and directions:** NPCs can laugh, sigh, sound angry or scared, or say a line "quietly, trying not to laugh". Inworld, HeyGen, Qwen, Boson AI, Iodine and HeyGen's models on OpenRouter can do this. Turn on **Audio tags** or **Directions** in that service's part of the **Text-to-Speech** tab. Both are off at first.
 
-**Read more:** [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick) compares every service, and [Text-to-Speech Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#text-to-speech-services) sets each one up.
+**Read more:** [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#which-voice-and-speech-service-to-pick) compares every service, and [Text-to-Speech Services](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#text-to-speech-services) sets each one up.
 
 ## AI models: who writes the answers
 
@@ -404,9 +407,9 @@ The starting choice, `openrouter/free`, picks one of OpenRouter's free models fo
 
 - **It stays in character.** It talks like a Nord housecarl, not like a helpful assistant, and never steps out of the story to explain itself.
 - **It writes short, spoken lines.** NPCs say everything out loud, so long speeches and described actions, like *smiles warmly*, sound wrong.
-- **It follows Mantella's instructions**, such as how long to answer, or when to use [NPC actions](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-actions).
+- **It follows Mantella's instructions**, such as how long to answer, or when to use [NPC actions](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-actions).
 - **It starts answering fast.** An NPC can't speak until the first sentence arrives. Models that think before they answer can leave a few seconds of silence.
-- **It goes along with darker scenes.** Some models refuse violence or mature roleplay. [Decensor Bypass](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#decensor-bypass) helps with those.
+- **It goes along with darker scenes.** Some models refuse violence or mature roleplay. [Decensor Bypass](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#decensor-bypass) helps with those.
 - **It can read a lot at once.** Each answer comes with the NPC's bio, their memories and the conversation so far. A model that reads more keeps more of it in mind.
 
 **Finding one:** add a few dollars of credit on OpenRouter, then press **Update** next to a model setting. The list shows each model's price per million tokens (see [What it costs](#what-it-costs)). OpenRouter's [rankings](https://openrouter.ai/rankings) show which models people use most for roleplay. Try two or three, and keep the one that sounds most like the NPC.
@@ -426,10 +429,10 @@ A few settings change how a model answers:
 
 | | More thinking | Little or no thinking |
 | --- | --- | --- |
-| Good at | Following many rules at once, keeping a group scene straight, picking the right [NPC action](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-actions), staying true to a long bio | Answers start fast and cost less. Enough for everyday chat |
+| Good at | Following many rules at once, keeping a group scene straight, picking the right [NPC action](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-actions), staying true to a long bio | Answers start fast and cost less. Enough for everyday chat |
 | Watch out for | A few seconds of silence before each answer, and a bigger bill | Forgets a rule or slips out of character more often |
 
-**Where to set them:** the **Model Profiles** tab. A profile belongs to one model, so its settings follow the model when you switch, and switching back and forth is quick. The tab has an example to copy. Then turn on **Apply Profile for One-on-One Conversations** (and the others you want) on the same tab. Without a profile, or with that switch off, one-on-one talks use the **Single NPC Parameters** box on the **Large Language Model** tab. See [Multiple Profile System](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#multiple-profile-system) for how profiles work, and [OpenRouter's list of settings](https://openrouter.ai/docs/parameters) for every setting a model can take.
+**Where to set them:** the **Model Profiles** tab. A profile belongs to one model, so its settings follow the model when you switch, and switching back and forth is quick. The tab has an example to copy. Then turn on **Apply Profile for One-on-One Conversations** (and the others you want) on the same tab. Without a profile, or with that switch off, one-on-one talks use the **Single NPC Parameters** box on the **Large Language Model** tab. See [Multiple Profile System](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#multiple-profile-system) for how profiles work, and [OpenRouter's list of settings](https://openrouter.ai/docs/parameters) for every setting a model can take.
 
 </details>
 
@@ -438,7 +441,7 @@ A few settings change how a model answers:
 
 On OpenRouter, the same model is often run by several companies. Each has its own price and speed, and some answer noticeably better than others. By default, OpenRouter picks one for you, and it can change from one answer to the next.
 
-If a model sounds worse than others say it should, or uneven from one answer to the next, pick which providers may answer. This goes in the model's profile on the **Model Profiles** tab: the example there shows how. Like the other settings, it's in [Multiple Profile System](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#multiple-profile-system).
+If a model sounds worse than others say it should, or uneven from one answer to the next, pick which providers may answer. This goes in the model's profile on the **Model Profiles** tab: the example there shows how. Like the other settings, it's in [Multiple Profile System](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#multiple-profile-system).
 
 </details>
 
@@ -478,7 +481,7 @@ Mantella uses models for several jobs, each with its own setting on the **Large 
 | **Multi-NPC & Radiant Model** | Group conversations, and NPCs chatting with each other | The same. With Game Master Mode, every NPC who speaks is a request of its own, so the price adds up faster |
 | **Summary Model** | The memory each NPC keeps after a talk | Accurate and good at following instructions, not creative. It works after the talk ends, so speed matters less, and a cheaper model is often enough |
 | **Private Thoughts Model** and **Personal Reflection Model** | How an NPC feels after a talk, and how they see you over time. Both are off at first | They use the Summary Model unless you turn off **Use Summary Model for Private Thoughts** or **Use Summary Model for Personal Reflection**. A model that writes with insight makes them richer |
-| **NPC Event Generator Model** | The scenes [NPC Events](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-events) make up | Creative, with ideas of its own |
+| **NPC Event Generator Model** | The scenes [NPC Events](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-events) make up | Creative, with ideas of its own |
 | **Game Master Decision Model** | Who speaks next in a group | Leave the starting choice: a small, fast model made for picking |
 | **Fallback Model** | Answers when the main model fails. Off at first: turn on **Use Fallback Model on LLM Errors** | A different, reliable model, ideally on another service |
 
@@ -503,13 +506,13 @@ The difference: with the Game Master, each NPC is played on their own, so they k
 - **Every NPC sounds like themselves.** Each one answers alone, from their own bio and memories, so Lydia and Serana never blur into one voice.
 - **Secrets stay secret.** An NPC knows only their own memories and what they were there to hear. Serana can't let slip something only Lydia knows.
 - **The right person answers.** Ask Lydia a question and Lydia answers. When one NPC turns to another, that one answers back, so the scene flows like a real talk instead of a round of speeches.
-- **You set the pace.** The talk settings decide who must answer before your turn, who answers first when someone is spoken to, how many replies come in a row before it's your turn again, and how often one NPC may speak. Want only the person you asked to answer? Or a lively back-and-forth while you listen? Both are a few clicks away, on the **Conversation** page. The original way writes all the lines in one go, so none of this can be set there. Read more: [Talk Level](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#talk-level).
+- **You set the pace.** The talk settings decide who must answer before your turn, who answers first when someone is spoken to, how many replies come in a row before it's your turn again, and how often one NPC may speak. Want only the person you asked to answer? Or a lively back-and-forth while you listen? Both are a few clicks away, on the **Conversation** page. The original way writes all the lines in one go, so none of this can be set there. Read more: [Talk Level](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#talk-level).
 - **NPCs talk to each other.** They can trade a few lines between themselves, then hand the turn back to you. Send `.` to let them keep going without saying anything yourself.
 - **No waiting between lines.** While one NPC is speaking, the next one's answer is already being written, so it's usually ready when the line ends.
 
 **Why there's a second way.** The original way is how Mantella first wrote group talks, and Game Master Mode was built to fix its problems: NPCs sounding alike, knowing each other's secrets, or one of them taking over the scene. The original way is still there for players who want the fewest requests: Game Master Mode sends one small request to pick the speaker and one for each NPC who speaks.
 
-**To switch:** **Large Language Model** tab → **Multi-NPC Game Master Mode**. Shout, Say to Room and NPC Events always use a Game Master, even with it off. Read more: [Game Master Mode](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#game-master-mode).
+**To switch:** **Large Language Model** tab → **Multi-NPC Game Master Mode**. Shout, Say to Room and NPC Events always use a Game Master, even with it off. Read more: [Game Master Mode](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#game-master-mode).
 
 **How it picks who speaks:** see [A group conversation, step by step](#a-group-conversation-step-by-step) in Part 3.
 
@@ -522,7 +525,7 @@ The wheel is where you start most of what Mantella can do, and much of it has no
 
 It has no key until you set one, so many players never find it. Set it now: Esc → **System** → **Mod Configuration** → **Mantella** → **General** → **Controls** → **Open Conversation Wheel**. A side button on your mouse works well.
 
-**Make it a habit:** whenever you wonder what you can do, hold the key. The wheel only shows what makes sense right now, in a conversation or out of one, and pointing at an option tells you what it does. Let go without clicking to close it. Read more: [Conversation Wheel](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#conversation-wheel).
+**Make it a habit:** whenever you wonder what you can do, hold the key. The wheel only shows what makes sense right now, in a conversation or out of one, and pointing at an option tells you what it does. Let go without clicking to close it. Read more: [Conversation Wheel](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#conversation-wheel).
 
 </details>
 
@@ -533,14 +536,14 @@ It has no key until you set one, so many players never find it. Set it now: Esc 
 | --- | --- | --- |
 | **One-on-one** | You and one NPC take turns | Look at an NPC and press your **Start Conversation / Add NPC** key |
 | **Group** | You and several NPCs. Add or take out people as you go | The same key on more NPCs, or cast the **Mantella** spell without aiming at anyone |
-| [**Shout**](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#shout) | The conversation turns public. Mutter to Lydia that the Jarl's steward is a fool, and Proventus, standing right behind you, can turn around and answer | Wheel → **Shout**, during a conversation |
-| [**Say to Room**](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#say-something-to-the-room) | Call out to nobody in particular, like "Who here has seen a Khajiit with a stolen amulet?", and see who answers | Wheel → **Say to Room** |
-| [**Director Mode**](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#multi-conversation-director-mode) | You're not in the scene. What you type becomes something that happens, and the NPCs act it out | **Large Language Model** tab → **Multi Conversation Director Mode** |
-| [**Talk, Nearby and Random Events**](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#talk-nearby-and-random-events) | A surprise drops into a conversation that's stuck, like a dagger thudding into the table with a note tied to it | Wheel, during a conversation |
-| [**NPC Initiative**](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-initiative) | An NPC with a real reason to talk walks up to you, like the merchant you promised to bring something back to | Wheel → **Approach**. To have it happen on its own, Mantella menu → **NPC Initiative** → **Enabled** |
-| [**NPC Events**](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-events) | NPCs near you act out a scene of their own. Watch, walk away or step in | Wheel → **NPC Event**. To have it happen on its own, Mantella menu → **Events** → **Enabled** |
+| [**Shout**](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#shout) | The conversation turns public. Mutter to Lydia that the Jarl's steward is a fool, and Proventus, standing right behind you, can turn around and answer | Wheel → **Shout**, during a conversation |
+| [**Say to Room**](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#say-something-to-the-room) | Call out to nobody in particular, like "Who here has seen a Khajiit with a stolen amulet?", and see who answers | Wheel → **Say to Room** |
+| [**Director Mode**](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#multi-conversation-director-mode) | You're not in the scene. What you type becomes something that happens, and the NPCs act it out | **Large Language Model** tab → **Multi Conversation Director Mode** |
+| [**Talk, Nearby and Random Events**](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#talk-nearby-and-random-events) | A surprise drops into a conversation that's stuck, like a dagger thudding into the table with a note tied to it | Wheel, during a conversation |
+| [**NPC Initiative**](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-initiative) | An NPC with a real reason to talk walks up to you, like the merchant you promised to bring something back to | Wheel → **Approach**. To have it happen on its own, Mantella menu → **NPC Initiative** → **Enabled** |
+| [**NPC Events**](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-events) | NPCs near you act out a scene of their own. Watch, walk away or step in | Wheel → **NPC Event**. To have it happen on its own, Mantella menu → **Events** → **Enabled** |
 
-How much NPCs talk among themselves before it's your turn is set by [Talk Level](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#talk-level).
+How much NPCs talk among themselves before it's your turn is set by [Talk Level](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#talk-level).
 
 </details>
 
@@ -554,7 +557,7 @@ How much NPCs talk among themselves before it's your turn is set by [Talk Level]
 
 To edit them, use Tag Editor.
 
-**Read more:** [Character Tags](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#character-tags) and [Tag Editor](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#tag-editor).
+**Read more:** [Character Tags](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#character-tags) and [Tag Editor](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#tag-editor).
 
 ## Quest tracking
 
@@ -572,7 +575,7 @@ To edit them, use Tag Editor.
 
 **The setting:** **Large Language Model** tab → **Feature Toggles** → **Auto Quest Tag Outcomes**. **Static** (the starting choice) puts what happened in the NPC's bio: they know it, but aren't nudged to bring it up. **Dynamic** adds it as news in their memories, so they're likely to mention it. **Off** turns quest tags off.
 
-**Read more:** [Quest Tags](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#quest-tags-tag-feature).
+**Read more:** [Quest Tags](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#quest-tags-tag-feature).
 
 ## Lorebook
 
@@ -589,7 +592,7 @@ It only comes up when it matters, so it doesn't distract NPCs from what you're t
 With the starting prompts, NPCs use it in group conversations and when an NPC walks up to you. The feature guide shows how to turn it on for one-on-one talks too.
 
 
-**Set it up:** [Lorebook](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#lorebook) in the feature guide shows how, step by step.
+**Set it up:** [Lorebook](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#lorebook) in the feature guide shows how, step by step.
 
 ## Inner thoughts: Private Thoughts, Personal Reflection and Turn Thoughts
 
@@ -606,7 +609,7 @@ Turn Thoughts do the same within a single talk. Without them, an NPC only reacts
 
 You can decide whether or not to turn them on.
 
-**Read more:** [Private Thoughts](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#private-thoughts), [Personal Reflection](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#personal-reflection) and [Turn Thoughts](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#turn-thoughts), each with a full example.
+**Read more:** [Private Thoughts](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#private-thoughts), [Personal Reflection](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#personal-reflection) and [Turn Thoughts](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#turn-thoughts), each with a full example.
 
 ## NPC actions: NPCs who do what they say
 
@@ -628,7 +631,7 @@ You can decide whether or not to turn them on.
 
 **Turn actions on or off:** settings page → **Conversation** page → **Actions**. Each kind of conversation has its own tick boxes, so you can, for example, let NPCs trade in one-on-one talks but not in a Shout. Follow, Inventory, Attack and StandDown also need their switch in the game: Mantella menu → **General** → **NPC Actions**.
 
-**Read more:** [NPC Actions](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-actions).
+**Read more:** [NPC Actions](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-actions).
 
 # Part 3: How Mantella Works
 
@@ -713,7 +716,7 @@ flowchart LR
 - **The turn comes back to you** when the Game Master picks you, or after 3 NPC replies in a row. You can change that number for each kind of conversation, on the **Conversation** page.
 - **No waiting.** While Serana is speaking, the Game Master is already picking the next speaker, and their answer is being written. It's usually ready by the time her line ends.
 
-**The talk settings come first.** When you speak, an NPC always answers, by default someone you spoke to. When an NPC speaks to someone, that one answers next, even if the Game Master wanted to give you the turn. All of this can be changed with [Talk Level](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#talk-level).
+**The talk settings come first.** When you speak, an NPC always answers, by default someone you spoke to. When an NPC speaks to someone, that one answers next, even if the Game Master wanted to give you the turn. All of this can be changed with [Talk Level](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#talk-level).
 
 **Two kinds of Game Master** (**Large Language Model** tab → **Use Decision Model for Game Master**):
 
@@ -741,7 +744,7 @@ With Game Master Mode off, a group talk works like the one-on-one steps above, e
 
 # Part 4: Make It Better
 
-Part 2 covers the big choices. This part is a map of everything else: what each part of Mantella does, what you can change, and where the [feature guide](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md) explains it. Try what sounds fun and skip the rest.
+Part 2 covers the big choices. This part is a map of everything else: what each part of Mantella does, what you can change, and where the [feature guide](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md) explains it. Try what sounds fun and skip the rest.
 
 **Worth trying first:**
 
@@ -753,25 +756,25 @@ Part 2 covers the big choices. This part is a map of everything else: what each 
 
 The models themselves are in [AI models](#ai-models-who-writes-the-answers). These change how Mantella uses them:
 
-- [Fallback Model](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#fallback-model): a second model that answers when the first one fails.
-- [Per-Character LLM and TTS Service](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#per-character-llm-and-tts-service): give one NPC, like your favorite follower, a stronger model or a different voice service.
-- [Sequential LLM Selection](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#sequential-llm-selection): take turns between several models, for variety.
-- [Multiple Profile System](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#multiple-profile-system): keep each model's settings, like how creative it is, so switching models is quick.
-- [LLM Response Timeout](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#llm-response-timeout): how long Mantella waits for a slow model.
+- [Fallback Model](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#fallback-model): a second model that answers when the first one fails.
+- [Per-Character LLM and TTS Service](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#per-character-llm-and-tts-service): give one NPC, like your favorite follower, a stronger model or a different voice service.
+- [Sequential LLM Selection](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#sequential-llm-selection): take turns between several models, for variety.
+- [Multiple Profile System](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#multiple-profile-system): keep each model's settings, like how creative it is, so switching models is quick.
+- [LLM Response Timeout](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#llm-response-timeout): how long Mantella waits for a slow model.
 - [Run the AI on your own PC](#step-3-connect-the-ai-models-that-write-npc-answers) (in Step 3): no account and no key.
 
 ## More for conversations
 
-The kinds of conversation are in [Kinds of conversations](#kinds-of-conversations). In the game, the [Conversation Wheel](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#conversation-wheel) puts everything you can do right now in one menu. You can also [interrupt](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#interrupt-hotkey) NPCs, or [show them what you see](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#show-them-what-you-see): spot a dragon on a ridge, press Show, and ask Lydia what she makes of it.
+The kinds of conversation are in [Kinds of conversations](#kinds-of-conversations). In the game, the [Conversation Wheel](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#conversation-wheel) puts everything you can do right now in one menu. You can also [interrupt](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#interrupt-hotkey) NPCs, or [show them what you see](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#show-them-what-you-see): spot a dragon on a ridge, press Show, and ask Lydia what she makes of it.
 
 ## What NPCs know
 
 Out of the box, an NPC knows their bio, their tags, how your quests turned out and what's going on around them (see [Character tags](#character-tags), [Quest tags](#quest-tags) and [Lorebook](#lorebook)). These add more:
 
-- [Dynamic Events](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#dynamic-events-tag-feature): dated events in a tag, which NPCs remember next to their own memories, in order.
-- [Vanilla Dialogues](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#vanilla-dialogues): NPCs remember Skyrim's own scenes and your dialogue-menu talk. Bring the Jarl news of the dragon, and that evening Proventus knows about the argument it started.
-- [In-Game Events](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#in-game-events): NPCs notice what happens during a talk, like a hit or a spell. Choose which events to leave out.
-- [Bio Sections to Exclude](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#bio-sections-to-exclude): hold back part of a bio, like a secret, until you're close.
+- [Dynamic Events](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#dynamic-events-tag-feature): dated events in a tag, which NPCs remember next to their own memories, in order.
+- [Vanilla Dialogues](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#vanilla-dialogues): NPCs remember Skyrim's own scenes and your dialogue-menu talk. Bring the Jarl news of the dragon, and that evening Proventus knows about the argument it started.
+- [In-Game Events](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#in-game-events): NPCs notice what happens during a talk, like a hit or a spell. Choose which events to leave out.
+- [Bio Sections to Exclude](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#bio-sections-to-exclude): hold back part of a bio, like a secret, until you're close.
 
 To read or change any NPC's bio and memories yourself, open the **Bio Editor** tab.
 
@@ -779,33 +782,43 @@ To read or change any NPC's bio and memories yourself, open the **Bio Editor** t
 
 After each talk, the AI writes a short summary, and the NPC keeps it as a memory. That tells them what happened. These give them an inner life on top:
 
-- [Private Thoughts](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#private-thoughts): after you part, the NPC keeps thinking it over, and walks into your next talk already pleased, annoyed or suspicious.
-- [Personal Reflection](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#personal-reflection): how they see you, from your first meeting to today, so a relationship can grow.
-- [Turn Thoughts](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#turn-thoughts): a silent thought after every line, so NPCs follow through on their plans instead of only reacting.
-- [Save Summary Now](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#save-summary-now): save the memory now, without ending the talk.
-- [Send Only Bios](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#send-only-bios): talk without old memories, for testing.
+- [Private Thoughts](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#private-thoughts): after you part, the NPC keeps thinking it over, and walks into your next talk already pleased, annoyed or suspicious.
+- [Personal Reflection](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#personal-reflection): how they see you, from your first meeting to today, so a relationship can grow.
+- [Turn Thoughts](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#turn-thoughts): a silent thought after every line, so NPCs follow through on their plans instead of only reacting.
+- [Save Summary Now](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#save-summary-now): save the memory now, without ending the talk.
+- [Send Only Bios](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#send-only-bios): talk without old memories, for testing.
 
 ## The instructions sent to the AI
 
 Everything the AI gets is written out in prompts, on the **Prompts** tab. You rarely need to touch them, but you can:
 
-- [Prompt Profiles](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#prompt-profiles): keep different versions of a prompt and switch between them.
-- [Conditional blocks](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#conditional-blocks): lines that only some models, or only some kinds of conversation, get.
-- [Drop Last Sentences](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#drop-last-sentences): cut the "So, what do you think?" many models tack on.
-- [Decensor Bypass](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#decensor-bypass): for models that refuse dark or mature roleplay.
+- [Prompt Profiles](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#prompt-profiles): keep different versions of a prompt and switch between them.
+- [Conditional blocks](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#conditional-blocks): lines that only some models, or only some kinds of conversation, get.
+- [Drop Last Sentences](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#drop-last-sentences): cut the "So, what do you think?" many models tack on.
+- [Decensor Bypass](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#decensor-bypass): for models that refuse dark or mature roleplay.
 
 ## NPCs who do things
 
-With [NPC Actions](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-actions), NPCs act on what they say. Ask Lydia to wait, and she says "As you wish" and stays put. They can also follow you, trade, open their inventory, attack or run away when the talk calls for it. You pick which actions each kind of conversation allows.
+With [NPC Actions](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-actions), NPCs act on what they say. Ask Lydia to wait, and she says "As you wish" and stays put. They can also follow you, trade, open their inventory, attack or run away when the talk calls for it. You pick which actions each kind of conversation allows.
 
 ## When something goes wrong
 
-- [Log](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#log): pick what the black window shows, topic by topic. Set a topic to **Full** before sending a bug report.
-- [Live Conversation Editor](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#live-conversation-editor): fix or undo a bad line without ending the talk.
-- [Hot Swap](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#hot-swap): most settings apply during a conversation, without ending it.
-- [Reload Character Data](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#reload-character-data): load your edited character files without restarting.
+- [Log](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#log): pick what the black window shows, topic by topic. Set a topic to **Full** before sending a bug report.
+- [Live Conversation Editor](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#live-conversation-editor): fix or undo a bad line without ending the talk.
+- [Hot Swap](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#hot-swap): most settings apply during a conversation, without ending it.
+- [Reload Character Data](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#reload-character-data): load your edited character files without restarting.
 
 # Questions and Answers
+
+**Have a question, don't feel like reading, or want to explore more?** Copy the text below into **ChatGPT** or **Claude** and add your question at the end. 99% of the time, your question will be answered.
+
+```
+Read these two guides for the Skyrim mod Mantella Remake, then answer my question using them:
+https://github.com/dreaminalife/Mantella#mantella-remake-handbook
+https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md
+
+My question: 
+```
 
 Most problems leave a message in the black Mantella window, or in `Documents\My Games\Mantella\logging.log`. Read that first. Can't find your question here? Ask on the [Mantella Discord](https://discord.gg/Q4BJAdtGUE) and attach your `logging.log`.
 
@@ -891,7 +904,7 @@ The AI service gets the prompt: the NPC's bio, their memories, where you are and
 <details>
 <summary><b>Can NPCs speak my language?</b></summary>
 
-Set it on the settings page: **Language** tab → **Language**. Mantella uses it for the AI's answers, the voices and the microphone. Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. For other languages, pick a voice service that speaks yours in [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#which-voice-and-speech-service-to-pick), and see **Not speaking English?** in [Step 5](#step-5-type-or-talk-with-your-voice) for the microphone.
+Set it on the settings page: **Language** tab → **Language**. Mantella uses it for the AI's answers, the voices and the microphone. Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. For other languages, pick a voice service that speaks yours in [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#which-voice-and-speech-service-to-pick), and see **Not speaking English?** in [Step 5](#step-5-type-or-talk-with-your-voice) for the microphone.
 
 </details>
 
@@ -921,42 +934,42 @@ Mantella leaves out anything the AI marks as an action, like \*smiles\*. Some sm
 <details>
 <summary><b>NPCs end every answer with a question</b></summary>
 
-Many models do this. [Drop Last Sentences](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#drop-last-sentences) cuts the last sentence or two of each answer.
+Many models do this. [Drop Last Sentences](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#drop-last-sentences) cuts the last sentence or two of each answer.
 
 </details>
 
 <details>
 <summary><b>In a group, NPCs know each other's secrets, or all sound alike</b></summary>
 
-Check that [Game Master Mode](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#game-master-mode) is on (it is at first). Each NPC then answers on their own, knowing only their own bio and memories. See [Kinds of conversations](#kinds-of-conversations) for how it differs.
+Check that [Game Master Mode](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#game-master-mode) is on (it is at first). Each NPC then answers on their own, knowing only their own bio and memories. See [Kinds of conversations](#kinds-of-conversations) for how it differs.
 
 </details>
 
 <details>
 <summary><b>NPCs won't follow me, trade or open their inventory</b></summary>
 
-Check that the action is ticked for that kind of conversation: settings page, **Conversation** page → **Actions**. Follow, Inventory, Attack and StandDown also need their switch in the in-game menu: **General** page → **NPC Actions**. If an NPC still doesn't act, try a bigger model. Smaller ones often miss actions. See [NPC Actions](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-actions).
+Check that the action is ticked for that kind of conversation: settings page, **Conversation** page → **Actions**. Follow, Inventory, Attack and StandDown also need their switch in the in-game menu: **General** page → **NPC Actions**. If an NPC still doesn't act, try a bigger model. Smaller ones often miss actions. See [NPC Actions](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-actions).
 
 </details>
 
 <details>
 <summary><b>Can NPCs start a conversation themselves?</b></summary>
 
-Yes. With [NPC Initiative](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-initiative), an NPC with a reason to talk to you walks up to you. With [NPC Events](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#npc-events), NPCs near you act out scenes with each other. Turn them on in the in-game menu, on the **NPC Initiative** and **Events** pages.
+Yes. With [NPC Initiative](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-initiative), an NPC with a reason to talk to you walks up to you. With [NPC Events](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#npc-events), NPCs near you act out scenes with each other. Turn them on in the in-game menu, on the **NPC Initiative** and **Events** pages.
 
 </details>
 
 <details>
 <summary><b>The AI wrote something wrong. Can I fix it?</b></summary>
 
-Yes, without ending the talk. Open the **Conversation** tab on the settings page to edit a line, delete it or undo the last round. See [Live Conversation Editor](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#live-conversation-editor).
+Yes, without ending the talk. Open the **Conversation** tab on the settings page to edit a line, delete it or undo the last round. See [Live Conversation Editor](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#live-conversation-editor).
 
 </details>
 
 <details>
 <summary><b>The model refuses to answer, or breaks character</b></summary>
 
-[Decensor Bypass](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#decensor-bypass) helps with models that refuse dark or mature roleplay. When the service rejects an answer outright, the [Fallback Model](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#fallback-model) answers instead.
+[Decensor Bypass](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#decensor-bypass) helps with models that refuse dark or mature roleplay. When the service rejects an answer outright, the [Fallback Model](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#fallback-model) answers instead.
 
 </details>
 
@@ -965,14 +978,14 @@ Yes, without ending the talk. Open the **Conversation** tab on the settings page
 <details>
 <summary><b>NPCs don't know what I've done in my quests</b></summary>
 
-Install the [community character pack](https://www.nexusmods.com/skyrimspecialedition/mods/174770) for [Quest Tags](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#quest-tags-tag-feature): NPCs then learn how your quests turned out. [Vanilla Dialogues](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#vanilla-dialogues) adds the scenes they saw play out.
+Install the [community character pack](https://www.nexusmods.com/skyrimspecialedition/mods/174770) for [Quest Tags](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#quest-tags-tag-feature): NPCs then learn how your quests turned out. [Vanilla Dialogues](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#vanilla-dialogues) adds the scenes they saw play out.
 
 </details>
 
 <details>
 <summary><b>An NPC from another mod barely knows who they are</b></summary>
 
-NPCs who aren't on Mantella's character list get a one-line bio from their race, such as "You are a male Nord Bandit." Give them a full bio in a file of your own: see [File structure & override system](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#file-structure--override-system).
+NPCs who aren't on Mantella's character list get a one-line bio from their race, such as "You are a male Nord Bandit." Give them a full bio in a file of your own: see [File structure & override system](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#file-structure--override-system).
 
 </details>
 
@@ -1058,7 +1071,7 @@ This can be the graphics card failing at speech-to-text. On the **Speech-to-Text
 <details>
 <summary><b>Can one NPC have a different voice from everyone else?</b></summary>
 
-Yes. Tune just their voice in [Text-to-Speech Services](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#text-to-speech-services), or give them another voice service with [Per-Character LLM and TTS Service](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#per-character-llm-and-tts-service).
+Yes. Tune just their voice in [Text-to-Speech Services](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#text-to-speech-services), or give them another voice service with [Per-Character LLM and TTS Service](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#per-character-llm-and-tts-service).
 
 </details>
 
@@ -1067,7 +1080,7 @@ Yes. Tune just their voice in [Text-to-Speech Services](https://github.com/dream
 <details>
 <summary><b>"LLM API Error: An error occurred during streaming"</b></summary>
 
-The AI service turned the request down. It may be having trouble, your balance may be low, or you've hit a free model's limit. Try another model, or turn on the [Fallback Model](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#fallback-model) so another one answers when this happens.
+The AI service turned the request down. It may be having trouble, your balance may be low, or you've hit a free model's limit. Try another model, or turn on the [Fallback Model](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#fallback-model) so another one answers when this happens.
 
 </details>
 
@@ -1103,4 +1116,4 @@ On the **Other** tab → **Log**, set the topics about your problem to **Full**,
 
 - [Mantella installation guide](https://art-from-the-machine.github.io/Mantella/pages/installation.html)
 - [Mantella issues and answers](https://art-from-the-machine.github.io/Mantella/pages/issues_qna.html)
-- [This version's feature guide](https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md)
+- [This version's feature guide](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md)

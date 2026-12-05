@@ -258,7 +258,7 @@ EVENT_LIMIT_NOTE = "Max NPC Turns per Player Turn is this event's own, below, al
 class ConversationDefinitions:
     """The Conversation page: who speaks when in Game Master Mode, and the Shout and event options the game only sends to Mantella"""
 
-    TALK_LEVEL_DOCS_URL = "https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md#talk-level"
+    TALK_LEVEL_DOCS_URL = "https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#talk-level"
     PAGE_DESCRIPTION = f"""### Conversation Settings
 One section for all conversations, then one for each kind of conversation. Click a section's title to open it.
 How the talk settings work, and what happens when the NPCs reach Max NPC Turns: [Talk Level]({TALK_LEVEL_DOCS_URL})"""

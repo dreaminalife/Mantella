@@ -52,8 +52,8 @@ log = get_topic_logger(LogTopic.SETTINGS_PAGE)
 memories_log = get_topic_logger(LogTopic.MEMORIES)
 startup_log = get_topic_logger(LogTopic.STARTUP)
 
-HANDBOOK_URL = "https://github.com/dreaminalife/Mantella/blob/personal_use/README.md" # The Mantella Remake Handbook
-FEATURE_GUIDE_URL = "https://github.com/dreaminalife/Mantella/blob/personal_use/FEATURES_README.md"
+HANDBOOK_URL = "https://github.com/dreaminalife/Mantella/blob/main/README.md" # The Mantella Remake Handbook
+FEATURE_GUIDE_URL = "https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md"
 
 class StartUI(routeable):
     BANNER = "docs/_static/img/mantella_banner.png"
@@ -126,7 +126,14 @@ class StartUI(routeable):
             "and get to know the kinds of conversation, tags, the lorebook and what NPCs can do.\n"
             f"- **[A closer look]({HANDBOOK_URL}#part-3-how-mantella-works):** what happens behind the scenes when you talk to someone.\n"
             f"- **[Feature guide]({FEATURE_GUIDE_URL}):** every feature, why it's there and how to make the most of it.\n\n"
-            "**Stuck, or don't feel like reading?** Paste these links into an AI chat, such as ChatGPT or Claude, and ask it whatever's on your mind."
+            "**Have a question, don't feel like reading, or want to explore more?** Copy the text below into **ChatGPT** or **Claude** and add your question at the end. "
+            "99% of the time, your question will be answered.\n\n"
+            "```\n"
+            "Read these two guides for the Skyrim mod Mantella Remake, then answer my question using them:\n"
+            "https://github.com/dreaminalife/Mantella#mantella-remake-handbook\n"
+            f"{FEATURE_GUIDE_URL}\n\n"
+            "My question: \n"
+            "```"
         )
 
     def __generate_live_conversation_page(self):
@@ -785,7 +792,7 @@ class StartUI(routeable):
                 'SKSE' if config.game.base_game != GameEnum.FALLOUT4 else 'F4SE',
                 'Plugins','MantellaSoftware','data', _get_game_folder_name(), 'character_overrides'
             ).replace('\\','/')
-            with gr.Accordion(label="Override path details", open=False):
+            with gr.Accordion(label="Override path details", open=False, elem_classes="help-fold"):
                 gr.Markdown(
                     value=(
                         f"**What this path does**\n\n"
@@ -867,7 +874,7 @@ class StartUI(routeable):
                     refresh_notes_btn = gr.Button("Refresh notes", variant="secondary")
 
             # --- LLM Request section ---
-            with gr.Accordion(label="Bio Editor – LLM Request", open=True):
+            with gr.Accordion(label="Bio Editor – LLM Request", open=False):
                 gr.Markdown("Use AI to generate or enhance character bios. Configure prompts, select an LLM service and model, then send requests to generate new bio content based on existing character information.")
                 # Prompt profiles UI
                 try:
