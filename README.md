@@ -21,7 +21,7 @@ This guide has five parts:
 
 Follow the steps in order. You can skip anything marked **Optional**.
 
-**Already have the original Mantella or my add-ons?** Follow the steps too, and in Step 2 read [Updating from the original Mantella or my add-ons](#updating-from-the-original-mantella-or-my-add-ons).
+**Already have the original Mantella or my add-ons?** read [Updating from the original Mantella or my add-ons](#updating-from-the-original-mantella-or-my-add-ons).
 
 ## Before you start
 
@@ -104,7 +104,6 @@ Mantella Remake comes in two downloads, and you need both. Install them as two s
 3. Turn both mods on: tick their boxes in MO2, or press **Enable** in Vortex.
 4. In MO2's right-hand **Plugins** list, make sure `Mantella.esp` is ticked.
 
-Why two? Nexus checks every upload that has a program in it by hand, which takes weeks. The program is on GitHub instead, so you get its updates the day they're out.
 
 <details>
 <summary><b>Windows may warn you about <code>Mantella.exe</code></b></summary>
@@ -144,15 +143,6 @@ Your settings and what NPCs remember stay in `Documents\My Games\Mantella`, so t
 
 </details>
 
-### Updating Mantella Remake
-
-Most updates only change the program. Each update says which of the two downloads changed. Not sure? Update both.
-
-1. Download the new file the same way you got the old one: the mod from Nexus, the program from the [newest release on GitHub](https://github.com/dreaminalife/Mantella/releases/latest).
-2. **MO2:** install it the same way. MO2 asks what to do with the one you already have: pick **Replace**. **Vortex:** install it, then remove the old version.
-
-Your settings, keys, voices and what NPCs remember aren't kept in Mantella Remake's own mod folders, so an update keeps them. Keep the original Mantella where it is.
-
 ### Restarting Mantella exe
 
 Mantella starts by itself when you launch the game, so you never need to start `Mantella.exe` yourself. If its black window closes, or you want a fresh start, open the Mantella menu in the game (Esc → **System** → **Mod Configuration** → **Mantella** → **Advanced**) and pick **Restart Mantella.exe**. It closes the Mantella that's running and starts a new one.
@@ -168,7 +158,7 @@ Mantella uses OpenRouter by defualt, a website that gives you one key for many A
 
 **Save your key.** On the settings page, open the **Game** tab → **Your keys**. Paste the key in the **OpenRouter key** box and press **Save key**. No restart needed.
 
-**The AI model.** NPCs use OpenRouter's free models (openrouter/free) out of the box, so you can skip this for now. OpenRouter picks one of its free models for each answer. Free models cost nothing but can be slow or busy at peak times. For faster, smarter answers, add a few dollars of credit on OpenRouter, then open the **Large Language Model** tab on the settings page, press **Update** next to **Single NPC Model** and pick another model.
+**The AI model.** NPCs use OpenRouter's free models (openrouter/free) out of the box, so you can skip this for now. 
 
 
 <details>
@@ -239,10 +229,6 @@ Pocket TTS needs a free Hugging Face sign-in, done once:
 4. On Mantella's settings page, open the **Text-to-Speech** tab → **Settings for** → **Pocket TTS** → **Global settings for Pocket TTS** → **Turn on voice cloning**. Paste the token and press **Save token**. It should say your sign-in works.
 
 **What to expect:** the first time Mantella starts, Pocket TTS downloads itself (about 230 MB for one language), often while you're still in Skyrim's main menu. The black Mantella window says when the download starts and shows **Pocket TTS: ready** when it's done. Wait for that line before your first conversation: an NPC who speaks earlier stays silent until the download finishes. After that, each NPC sounds like themselves.
-
-**Skipped the sign-in?** NPCs still talk, but each one gets one of a few built-in voices instead of their own.
-
-Pocket TTS speaks English, French, German, Portuguese, Italian, Spanish and Dutch. It needs a processor from about 2013 or newer. Want different voices? See [Which Voice and Speech Service to Pick](https://github.com/dreaminalife/Mantella/blob/main/FEATURES_README.md#which-voice-and-speech-service-to-pick) for online services. We highly recommend **HeyGen** and **Iodine**: more expressive than Inworld, and significantly cheaper. For HeyGen's voices for free, pick **HeyGen Turbo Free** under **OpenRouter**: your OpenRouter key works there too.
 
 <details>
 <summary><b>Optional: Piper voices</b></summary>
