@@ -2,6 +2,8 @@
 
 Trying my best to explain why I added these features and how to make the most of them.
 
+**Enjoying Mantella Remake?** Give [the repo](https://github.com/dreaminalife/Mantella) a star: the ⭐ **Star** button at the top right of the page. It helps other players find it.
+
 **Have a question, don't feel like reading, or want to explore more?** Copy the text below into **ChatGPT** or **Claude** and add your question at the end. 99% of the time, your question will be answered.
 
 ```

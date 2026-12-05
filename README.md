@@ -1,5 +1,7 @@
 # Mantella Remake Handbook
 
+**Enjoying Mantella Remake?** Give [the repo](https://github.com/dreaminalife/Mantella) a star: the ⭐ **Star** button at the top right of the page. It helps other players find it.
+
 This guide has five parts:
 
 1. **[Quick Start](#part-1-quick-start):** install Mantella and talk to your first NPC. Nothing to fine-tune.
